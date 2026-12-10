@@ -150,9 +150,9 @@ function caseFix(v, mode) {
   return walk(v, 0);
 }
 
-const SPRITE = 'assets/crunch.webp';
-// the same animation rendered from five camera angles (about 17 degrees apart); index 2 is the default view
-const VIEWS = ['assets/crunch-v0.webp', 'assets/crunch-v1.webp', SPRITE, 'assets/crunch-v3.webp', 'assets/crunch-v4.webp'];
+const SPRITE = 'assets/crunch-c-v2.webp';
+// final look C animation (transparent, 16 poses in a 4x4 sheet) from five camera angles (about 16 degrees apart); index 2 is the default view
+const VIEWS = ['assets/crunch-c-v0.webp', 'assets/crunch-c-v1.webp', SPRITE, 'assets/crunch-c-v3.webp', 'assets/crunch-c-v4.webp'];
 const HINT_ICONS = {
   Pfeife: 'M8.5 8.5H22V13h-7.69A6 6 0 1 1 8.5 8.5zM8.5 13a1.5 1.5 0 1 0 0.01 0M4.3 10.2L2 8',
   Trainer: 'M7 11.5a4 4 0 0 0 8 0M6.5 11.2a4.5 4.5 0 0 1 9 0zM15.5 11.2H20M4 21c.8-3 3.6-4.8 7-4.8s6.2 1.8 7 4.8',
