@@ -285,8 +285,7 @@ class Component extends DCLogic {
       if (!txt) return;
       this.setState({ sent: { text: txt, reply: coachReply(txt) }, draft: '', askOpen: true, seen: true });
     };
-    const C2 = 2 * Math.PI * 33;
-    // readiness: ring colour runs from red (0 %) over yellow (50 %) to green (100 %)
+    // readiness: colour runs from red (0 %) over yellow (50 %) to green (100 %)
     const READY = 82;
     const hue = READY < 50 ? 8 + READY / 50 * 40 : 48 + (READY - 50) / 50 * 87;
     const readyColor = 'hsl(' + Math.round(hue) + ', 82%, 56%)';
@@ -365,21 +364,14 @@ class Component extends DCLogic {
 
       section: 'padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid ' + p.line,
       acc: p.acc,
-      ringBg: p.s2,
-      ringColor: readyColor,
-      ringDash: (C2 * READY / 100).toFixed(1) + ' ' + C2.toFixed(1),
-      readyPct: String(READY),
       mapImg: this.props.karte === 'Anatomisch', mapSvg: this.props.karte !== 'Anatomisch',
       bodyGrid: 'display: grid; grid-template-columns: minmax(0, 1fr) ' + (this.props.karte !== 'Anatomisch' ? '168px' : '130px') + '; gap: 22px; align-items: center',
       bodyF: bodyPaths(false), bodyB: bodyPaths(true),
       figCol: 'display: flex; flex-direction: column; align-items: center; gap: 6px',
       figCap: 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.muted,
-      ringRow: 'display: flex; flex-direction: column; align-items: flex-start; gap: 8px',
-      readyText,
-      ringAria: 'Bereitschaft ' + READY + ' Prozent, ' + readyText,
+      readyText: READY + '\u202F% ' + readyText,
+      readyAria: 'Bereitschaft ' + READY + ' Prozent, ' + readyText,
       readyWord: 'font-size: 17px; font-weight: 700; color: ' + readyColor,
-      ringNum: 'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: ' + p.num + '; font-size: 20px; font-weight: 500; letter-spacing: -0.03em',
-      ringUnit: 'font-size: 13px; color: ' + p.muted + '; margin-left: 1px',
       tinyLabel: 'font-size: 11px; color: ' + p.muted,
       legend: [
         { title: 'Erholt sich', dot: 'width: 10px; height: 10px; background: #FF4A26' },
@@ -500,18 +492,9 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       <span style=${v.t.label}>Körper</span>
       <div style=${v.bodyGrid}>
         <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
-          <div style=${v.ringRow}>
-            <div style="position: relative; width: 72px; height: 72px; flex-shrink: 0">
-              <svg width="72" height="72" viewBox="0 0 76 76" role="img" aria-label=${v.ringAria}>
-                <circle cx="38" cy="38" r="33" fill="none" stroke=${v.ringBg} stroke-width="7"></circle>
-                <circle cx="38" cy="38" r="33" fill="none" stroke=${v.ringColor} stroke-width="7" stroke-dasharray=${v.ringDash} transform="rotate(-90 38 38)"></circle>
-              </svg>
-              <span style=${v.ringNum}>${v.readyPct}<span style=${v.ringUnit}>%</span></span>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
-              <span style=${v.t.label}>Bereitschaft</span>
-              <span style=${v.readyWord}>${v.readyText}</span>
-            </div>
+          <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+            <span style=${v.t.label}>Bereitschaft</span>
+            <span style=${v.readyWord} aria-label=${v.readyAria}>${v.readyText}</span>
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px">
             ${(v.legend || []).map((lg) => html`

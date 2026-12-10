@@ -28,8 +28,8 @@ function makeTheme(v, round, accent) {
     block: A ? 'margin: 0 16px 12px; background: ' + p.s1 + '; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px' + (C ? '' : '; background: ' + p.s1),
     plain: A ? 'margin: 0 16px 12px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px',
     coachTag: tag(p.coach, p.onCoach),
-    cbWrap: 'padding: 18px 20px 16px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 12px',
-    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
+    cbWrap: 'padding: 12px 20px 12px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 10px',
+    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 10px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
     cbTail: 'position: absolute; left: -7px; top: 16px; width: 12px; height: 12px; background: ' + (p.s2 || p.s1) + '; border-left: 1px solid ' + (p.idle || p.line) + '; border-bottom: 1px solid ' + (p.idle || p.line) + '; transform: rotate(45deg)',
     cbHead: 'position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 20px',
     cbBy: 'position: relative; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.acc,
@@ -37,7 +37,7 @@ function makeTheme(v, round, accent) {
     // coach icon (person with small speech bubble, same as the hint symbol) beside the COACH label
     coachD: 'M8.5 8a3 3 0 1 0 0.01 0M2.5 20c.7-3.4 3-5.5 6-5.5s5.3 2.1 6 5.5M15 3.5h6.5v5H18l-2 2v-2h-1z',
     cbByRow: 'position: relative; display: inline-flex; align-items: center; gap: 8px; color: ' + p.acc,
-    cbChatBtn: 'position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 6px 0 -8px -2px; padding: 0 2px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.acc,
+    cbChatBtn: 'position: relative; align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: -12px -10px -12px 0; padding: 0 8px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: ' + p.muted,
     newTag: A ? tag(p.coach, p.onCoach) : tag(p.text, p.bg),
     nowTag: tag(p.acc, p.onAcc),
     mutedTag: tag(A ? p.s2 : 'transparent', p.muted) + (A ? '' : '; box-shadow: inset 0 0 0 1px ' + p.idle),
@@ -200,8 +200,7 @@ class Component extends DCLogic {
       wheelScroll: 'position: relative; height: 160px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; display: flex; flex-direction: column; outline: none; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent)',
       body: [
         { label: 'Größe', value: '1,82 m' },
-        { label: 'Alter', value: '34' },
-        { label: 'Trainingserfahrung', value: '2 Jahre' }
+        { label: 'Geburtsdatum', value: 'März 1992' }
       ],
       groupHead: 'padding: 22px 20px 8px; border-bottom: 1px solid ' + p.line,
       row,
