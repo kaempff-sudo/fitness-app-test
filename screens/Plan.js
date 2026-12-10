@@ -159,7 +159,16 @@ const ITEMS = {
   e5: { name: 'Rudern am Kabel', short: 'Rudern', muscle: 'Rücken Mitte · hintere Schulter', icon: 'row', label: 'Kabelzug' },
   e6: { name: 'Seitheben am Kabel', short: 'Seitheben', muscle: 'Schulter seitlich', icon: 'cable', label: 'Kabelzug' }
 };
+// In the phone app today's plan comes from the app's store (window.__fit); the canvas shows this demo.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
+const itemOf = (id, P) => {
+  if (id === 'w' || !P) return ITEMS[id];
+  const u = FIT().uebungen[id], z = P.ex[id].ziel;
+  return { name: u.name, short: u.kurz, muscle: u.linie, icon: u.icon, label: u.geraet, isNew: z.grund === 'neu' };
+};
 const ICONS = {
+  db: 'M8 24h32M10 17v14M15 15v18M33 15v18M38 17v14',
+  legext: 'M36 40V8M32 10h8v14h-8zM8 40h20M17 40v-9M10 31h14M11 31V15M24 31l11-6M33 25l3 4',
   warm: 'M10 40h28M18 40l5-12M30 40l-5-12M21 28h6M24 28V16M24 12a2 2 0 1 0 0.01 0M16 20l8-4 8 4',
   bench: 'M8 40h32M15 40l4-10M33 40l-3-10M12 31l22-13M28 10h12M28 7v6M40 7v6',
   press: 'M38 40V8M34 10h8v14h-8zM10 40h16M18 40v-9M12 31h12M12 31l-2-15M10 18h18',
@@ -174,7 +183,8 @@ const ICONS = {
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { order: ['w', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6'], reorder: false, coachOpen: false, dragId: null, dragDy: 0 };
+    const P = FIT() ? FIT().plan() : null;
+    this.state = { order: P ? ['w'].concat(P.order) : ['w', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6'], reorder: false, coachOpen: false, dragId: null, dragDy: 0 };
     this.demoPause = props && props.pause === 'Läuft' ? Date.now() + 38000 : 0;
   }
   // a pause between sets keeps running while you look at the plan: shown in the top bar
@@ -217,20 +227,25 @@ class Component extends DCLogic {
   endDrag() {
     this.drag = null;
     this.setState({ dragId: null, dragDy: 0 });
+    if (FIT()) FIT().reihenfolge(this.state.order.filter((id) => id !== 'w'));
   }
   renderVals() { return caseFix(this.vals(), this.props.titel); }
   vals() {
     const pause = this.pauseInfo(Date.now());
     const t = makeTheme('M', 'R7', this.props.akzent ?? 'Lime');
     const p = t.p, s = this.state;
+    const P = FIT() ? FIT().plan() : null;
     const done = { w: true };
+    if (P) P.order.forEach((id) => { if (P.ex[id].fertig) done[id] = true; });
     const order = s.order;
+    const nDone = order.filter((id) => done[id]).length;
     const cur = order.find((id) => !done[id]);
     const ci = order.indexOf(cur);
     const last = order.length - 1;
-    const detailHref = t.prefix + 'Detail.dc.html';
+    const hrefOf = (id) => P && id !== 'w' ? t.prefix + 'Detail.dc.html?u=' + P.order.indexOf(id) : t.prefix + 'Detail.dc.html';
+    const detailHref = cur ? hrefOf(cur) : t.prefix + 'Done.dc.html';
     const rows = order.map((id, i) => {
-      const it = ITEMS[id];
+      const it = itemOf(id, P);
       const isDone = !!done[id], isNow = id === cur;
       const content = t.A
         ? 'display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; margin-bottom: 8px; background: ' + p.s1 + '; border-radius: 18px; text-decoration: none; color: inherit; min-width: 0' + (isNow ? '; box-shadow: inset 0 0 0 1.5px ' + p.acc : '') + (s.dragId === id ? '; background: ' + p.s2 : '')
@@ -239,7 +254,7 @@ class Component extends DCLogic {
         name: it.name, muscle: it.muscle, icon: ICONS[it.icon], iconLabel: 'Miniatur: ' + it.label,
         iconStroke: isNow ? p.acc : (isDone ? p.muted : p.text),
         done: isDone, isNow, isNew: !!it.isNew, hasTag: isDone || isNow || !!it.isNew,
-        href: s.reorder ? '#' : detailHref,
+        href: s.reorder ? '#' : id === 'w' && P ? '#' : hrefOf(id),
         rowStyle: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; padding: 0 ' + (t.A ? '16px' : '20px') + ' 0 ' + (t.A ? '16px' : '20px') + (s.dragId === id ? '; position: relative; z-index: 3; transform: translateY(' + Math.round(s.dragDy) + 'px); background: ' + (t.A ? 'transparent' : p.s2) + '; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55)' + (t.A ? '' : ', inset 0 0 0 1px ' + p.acc) : ''),
         content,
         nameStyle: 'hyphens: auto; overflow-wrap: anywhere; font-size: 17px; line-height: 1.25; font-weight: ' + p.w + '; color: ' + (isDone ? p.muted : (isNow && !t.A ? p.acc : p.text)),
@@ -259,10 +274,10 @@ class Component extends DCLogic {
       centerText: pause ? pause.text : 'Heute',
       centerLabel: 'text-align: center; ' + t.label + (pause ? '; color: ' + p.acc + '; font-family: ' + p.num + '; letter-spacing: 0; text-transform: none; font-size: 13px' : ''),
       scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-bottom: 120px',
-      pct: String(Math.round(1 / order.length * 100)),
-      donutAria: Math.round(1 / order.length * 100) + ' Prozent erledigt',
+      pct: String(Math.round(nDone / order.length * 100)),
+      donutAria: Math.round(nDone / order.length * 100) + ' Prozent erledigt',
       donutTrack: p.s2, donutColor: p.acc,
-      donutDash: (2 * Math.PI * 28 / order.length).toFixed(1) + ' ' + (2 * Math.PI * 28).toFixed(1),
+      donutDash: (2 * Math.PI * 28 * nDone / order.length).toFixed(1) + ' ' + (2 * Math.PI * 28).toFixed(1),
       donutText: 'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: ' + p.num + '; font-size: 15px; font-weight: 600',
       donutUnit: 'font-size: 11px; color: ' + p.muted + '; margin-left: 1px',
       rows,
@@ -275,8 +290,17 @@ class Component extends DCLogic {
       endRow: 'display: flex; justify-content: center; padding: 18px 20px 0',
       endLink: 'font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.muted + '; text-decoration: underline; text-underline-offset: 3px; padding: 10px 0',
       toggleReorder: () => this.setState({ reorder: !s.reorder }),
-      doneText: '1 von 7 erledigt',
-      nextShort: ITEMS[cur].short,
+      doneText: nDone + ' von ' + order.length + ' erledigt',
+      nextShort: cur ? itemOf(cur, P).short : 'Abschluss',
+      planTitle: P ? P.titel : 'Oberkörper · Bauch',
+      planMeta: P ? 'Aufwärmen + ' + P.order.length + ' Übungen · ca. ' + FIT().profil().dauer + ' min' : 'Aufwärmen + 6 Übungen · ca. 60 min',
+      planCoach: P ? (() => {
+        const g = P.order.map((id) => P.ex[id].ziel.grund);
+        const nNeu = g.filter((x) => x === 'neu').length, nUp = g.filter((x) => x === 'mehr' || x === 'wdh').length;
+        if (nNeu === g.length) return 'Die Gewichte sind geschätzt. Pass sie nach dem ersten Satz unter „Anpassen“ an, ab dann plant die App mit deinen Werten.';
+        const neuN = P.order.filter((id) => P.ex[id].ziel.grund === 'neu').map((id) => FIT().uebungen[id].kurz);
+        return (nUp ? 'Bei ' + (nUp === 1 ? 'einer Übung' : nUp + ' Übungen') + ' geht es heute nach oben.' : 'Heute gleiche Gewichte wie letztes Mal, Ziel sind saubere Sätze.') + (neuN.length ? ' Neu: ' + neuN.join(', ') + '.' : '');
+      })() : 'Neu ist die Bauchmaschine. Dein Rumpf stand drei Wochen still, deshalb kommt sie an den Anfang. Die Beine haben heute Pause.',
       detailHref,
       edgeTrack: 'position: absolute; left: ' + (t.A ? 5 : 0) + 'px; top: ' + (t.A ? 4 : 0) + 'px; bottom: ' + (t.A ? 12 : 0) + 'px; width: ' + (t.A ? 3 : 2) + 'px; border-radius: 2px; background: ' + (t.A ? p.s2 : p.idle) + '; z-index: 1',
       edgeFill: 'width: 100%; border-radius: 2px; background: ' + p.acc + '; height: ' + ((ci + 0.5) / order.length * 100).toFixed(1) + '%',
@@ -299,8 +323,8 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div style=${v.scroll}>
     <div style=${v.headStyle}>
       <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
-        <h1 style=${v.titleStyle}>Oberkörper · Bauch</h1>
-        <span style=${v.t.meta}>Aufwärmen + 6 Übungen · ca. 60 min</span>
+        <h1 style=${v.titleStyle}>${v.planTitle}</h1>
+        <span style=${v.t.meta}>${v.planMeta}</span>
       </div>
       <div role="img" aria-label=${v.donutAria} style="position: relative; width: 68px; height: 68px; flex-shrink: 0">
         <svg width="68" height="68" viewBox="0 0 68 68" aria-hidden="true">
@@ -315,7 +339,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       <div style=${v.t.cbBubble}>
         <span style=${v.t.cbTail}></span>
         <span style=${v.t.cbByRow}>${v.coachIcon ? html`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${v.t.coachD}></path></svg>` : null}<span style=${v.t.cbBy}>Coach</span></span>
-        <p style=${v.t.cbText}>Neu ist die Bauchmaschine. Dein Rumpf stand drei Wochen still, deshalb kommt sie an den Anfang. Die Beine haben heute Pause.</p>
+        <p style=${v.t.cbText}>${v.planCoach}</p>
       </div>
     </div>
 

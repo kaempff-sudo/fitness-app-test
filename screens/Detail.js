@@ -162,19 +162,11 @@ const HINT_ICONS = {
   Monogramm: 'M16.5 8A6 6 0 1 0 16.5 16'
 };
 const SETS = 3, REPS = 15, KG = 30;
+// In the phone app the exercise, its target and the logged sets come from the app's store (window.__fit); the canvas shows this demo.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 // rest time belongs to the exercise (set by the coach or fixed per exercise)
 const REST = 60;
 const HINT_TEXT = 'Ersetzt ab heute die Seitstütze. Das Startgewicht ist bewusst leicht, damit du erst die Bewegung lernst.';
-// In the phone app the current exercise survives leaving the screen (sets done, running pause).
-const APP = () => typeof window !== 'undefined' && window.__fitApp;
-const loadSet = () => { try { return APP() ? JSON.parse(localStorage.getItem('fitSatz') || 'null') : null; } catch (e) { return null; } };
-const saveSet = (st) => {
-  if (!APP()) return;
-  try {
-    localStorage.setItem('fitSatz', JSON.stringify({ setsDone: st.setsDone, restEnd: st.restEnd, restTotal: st.restTotal, logged: st.logged }));
-    if (st.restEnd && !st.logged) localStorage.setItem('pauseBis', String(st.restEnd)); else localStorage.removeItem('pauseBis');
-  } catch (e) { /* storage off */ }
-};
 const HOWTO = [
   { n: '1', lead: 'Einstellen.', text: 'Sitz so hoch stellen, dass die Rolle auf der oberen Brust liegt. Füße unter die Fußrolle, Rücken an die Lehne.' },
   { n: '2', lead: 'Einrollen.', text: 'Ausatmen und das Brustbein Richtung Becken ziehen, in etwa 1 Sekunde. Nicht mit den Armen drücken und keinen Schwung holen.' },
@@ -193,17 +185,17 @@ class Component extends DCLogic {
     super(props);
     const demo = props && props.pause;
     const demoRest = demo === 'Ja' || demo === 'Überzogen';
-    const saved = loadSet();
+    const X = FIT() ? FIT().uebung(props && props.u != null ? Number(props.u) : null) : null;
     this.state = Object.assign({
       tick: 0, playing: false, logged: false, feel: null, view: 2, rotating: false,
       hintOpen: !(props && props.hinweis === 'Nein'),
       setsDone: demoRest ? 1 : 0,
       restEnd: demo === 'Ja' ? Date.now() + 42000 : demo === 'Überzogen' ? Date.now() - 12000 : 0, restTotal: REST, now: Date.now()
-    }, saved || {});
+    }, X ? { setsDone: X.saetze.length, logged: X.fertig, restEnd: X.fertig ? 0 : X.pauseBis, restTotal: X.ziel.pause, feel: X.e } : {});
   }
+  ex() { return FIT() ? FIT().uebung(this.props.u != null ? Number(this.props.u) : null) : null; }
   update(patch) {
     this.setState(patch);
-    saveSet(Object.assign({}, this.state, patch));
   }
   componentDidMount() {
     this.timer = setInterval(() => {
@@ -231,20 +223,30 @@ class Component extends DCLogic {
     const mmss = (over ? '+' : '') + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
     const hs = ['Streifen', 'Sprechblase', 'Banner'].indexOf(this.props.stil || 'Sprechblase');
     const hv = { strip: hs <= 0, bubble: hs === 1, banner: hs === 2 };
-    const setNo = Math.min(SETS, s.setsDone + 1);
+    const X = this.ex(), F = FIT();
+    const Z = X ? X.ziel : { saetze: SETS, wdh: REPS, kg: KG, pause: REST };
+    const kgT = (k) => String(k).replace('.', ',');
+    const views = X ? X.u.sprites : VIEWS, phases = X ? X.u.phasen : PHASES;
+    const setNo = Math.min(Z.saetze, s.setsDone + 1);
     const stats = [
-      { label: 'Sätze', value: String(SETS), unit: '' },
-      { label: 'Wdh.', value: String(REPS), unit: '' },
-      { label: 'Gewicht', value: String(KG), unit: ' kg' },
-      { label: 'Pause', value: String(REST), unit: ' s' }
+      { label: 'Sätze', value: String(Z.saetze), unit: '' },
+      { label: 'Wdh.', value: String(Z.wdh), unit: '' },
+      { label: 'Gewicht', value: kgT(Z.kg), unit: ' kg' },
+      { label: 'Pause', value: String(Z.pause), unit: ' s' }
     ].map((x, i) => Object.assign(x, {
       style: 'padding: 12px ' + (i === 3 ? '20px' : '12px') + ' 12px ' + (i === 0 ? '20px' : '12px') + '; display: flex; flex-direction: column; gap: 6px; min-width: 0' + (i < 3 ? '; border-right: 1px solid ' + p.line : '')
     }));
     const doneSet = () => {
       const n = s.setsDone + 1;
-      if (n >= SETS) this.update({ setsDone: SETS, logged: true, playing: false, restEnd: 0 });
-      else this.update({ setsDone: n, playing: false, restEnd: Date.now() + REST * 1000, restTotal: REST, now: Date.now() });
+      if (F) F.satz(X.i, { wdh: Z.wdh, kg: Z.kg });
+      if (n >= Z.saetze) { this.update({ setsDone: Z.saetze, logged: true, playing: false, restEnd: 0 }); if (F) F.fertig(X.i, true); }
+      else { const end = Date.now() + Z.pause * 1000; this.update({ setsDone: n, playing: false, restEnd: end, restTotal: Z.pause, now: Date.now() }); if (F) F.pause(X.i, end); }
     };
+    const logged = X ? X.saetze : [];
+    const same = logged.length && logged.every((x) => x.wdh === logged[0].wdh && x.kg === logged[0].kg);
+    const loggedSum = !X ? '3 × 15 · 30 kg' : !logged.length ? '' : same ? logged.length + ' × ' + logged[0].wdh + ' · ' + kgT(logged[0].kg) + ' kg' : logged.map((x) => x.wdh).join(' · ') + ' × ' + kgT(logged[logged.length - 1].kg) + ' kg';
+    const nextEx = X && X.i < X.n - 1 ? F.uebung(X.i + 1) : null;
+    const verb = phases[1].split(' ')[0].toLowerCase();
     return {
       t,
       coachIcon: this.props.coachIcon !== 'Ohne',
@@ -260,7 +262,18 @@ class Component extends DCLogic {
       hintOpen: this.props.hinweis !== 'Nein' && s.hintOpen,
       toggleHint: () => this.setState({ hintOpen: !s.hintOpen }),
       hintIcon: HINT_ICONS[this.props.symbol] || HINT_ICONS.Sprechblase,
-      hintText: HINT_TEXT,
+      hintText: X ? X.hinweis : HINT_TEXT,
+      exCount: 'Übung ' + (X ? X.i + 1 : 1) + ' von ' + (X ? X.n : 6),
+      exTitle: X ? X.u.name : 'Crunch an der Bauchmaschine',
+      exInfo: X ? X.u.info : 'Du rollst den Oberkörper gegen das Gewicht nach vorn ein. Das Becken bleibt auf dem Sitz, die Arme halten nur die Rolle.',
+      exMain: X ? X.u.haupt : 'Gerader Bauchmuskel',
+      exSec: X ? X.u.neben : 'Schräge Bauchmuskeln',
+      hasSec: X ? !!X.u.neben : true,
+      tempoText: X ? '1 s ' + verb + ' · 1 s halten · 3 s zurück' : '1 s ein · 1 s halten · 3 s zurück',
+      segGrid: 'display: grid; grid-template-columns: repeat(' + Z.saetze + ', minmax(0, 1fr)); gap: 3px',
+      loggedSum,
+      nextHref: !X ? t.prefix + 'Plan.dc.html' : nextEx ? t.prefix + 'Detail.dc.html?u=' + (X.i + 1) : t.prefix + 'Plan.dc.html',
+      nextText: !X ? 'Weiter: Brustpresse' : nextEx ? 'Weiter: ' + nextEx.u.kurz : 'Zum Tagesplan',
       hv,
       hintBtn: 'width: 44px; height: 44px; margin-top: -6px; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; border: 1px solid ' + p.acc + '; ' + (s.hintOpen ? 'background: ' + p.acc + '; color: ' + p.onAcc : 'background: transparent; color: ' + p.acc),
       legendItem: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: ' + p.muted,
@@ -268,19 +281,19 @@ class Component extends DCLogic {
       dotSec: 'width: 10px; height: 10px; background: #FFB19A',
       stage: 'position: relative; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 392px; background: ' + p.s1,
       grid: 'position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px); background-size: 24px 24px',
-      figure: 'position: relative; width: 372px; height: 372px; margin-top: 10px; background-image: url(' + VIEWS[s.view] + '); touch-action: ' + (s.rotating ? 'pan-y' : 'auto') + '; cursor: ' + (s.rotating ? 'grab' : 'default') + '; background-repeat: no-repeat; background-size: 400% 400%; background-position: ' + (col * 100 / 3).toFixed(3) + '% ' + (row * 100 / 3).toFixed(3) + '%',
+      figure: 'position: relative; width: 372px; height: 372px; margin-top: 10px; background-image: url(' + views[Math.min(s.view, views.length - 1)] + '); touch-action: ' + (s.rotating ? 'pan-y' : 'auto') + '; cursor: ' + (s.rotating ? 'grab' : 'default') + '; background-repeat: no-repeat; background-size: 400% 400%; background-position: ' + (col * 100 / 3).toFixed(3) + '% ' + (row * 100 / 3).toFixed(3) + '%',
       phaseStyle: 'position: absolute; left: 20px; top: 14px; ' + t.label + '; color: ' + p.text,
-      phaseLabel: PHASES[ph],
+      phaseLabel: phases[ph],
       playing: s.playing, notPlaying: !s.playing,
       playAria: s.playing ? 'Animation pausieren' : 'Animation abspielen',
       togglePlay: () => this.setState({ playing: !s.playing }),
-      figureAria: '3D-Animation: Oberkörper rollt an der Bauchmaschine nach vorn ein, Bauchmuskeln rot markiert. Ansicht ' + (s.view + 1) + ' von 5',
+      figureAria: '3D-Animation: ' + (X ? X.u.aria.replace(/^[^:]*: /, '') : 'Oberkörper rollt an der Bauchmaschine nach vorn ein, Bauchmuskeln rot markiert') + '. Ansicht ' + (s.view + 1) + ' von ' + views.length,
       rotating: s.rotating,
       toggleRotate: () => this.setState({ rotating: !s.rotating }),
       rotDown: (e) => { if (!this.state.rotating) return; this.rot = { x: e.clientX, v: this.state.view }; if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); },
       rotMove: (e) => {
         if (!this.rot) return;
-        const v = Math.max(0, Math.min(VIEWS.length - 1, this.rot.v - Math.round((e.clientX - this.rot.x) / 45)));
+        const v = Math.max(0, Math.min(views.length - 1, this.rot.v - Math.round((e.clientX - this.rot.x) / 45)));
         if (v !== this.state.view) this.setState({ view: v });
       },
       rotUp: () => { this.rot = null; },
@@ -307,34 +320,34 @@ class Component extends DCLogic {
       hnText: 'margin: 0; font-size: 15px; line-height: 1.45; font-weight: 500',
       descWrap: 'display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 6px',
       stepsHead: t.label,
-      howto: HOWTO,
+      howto: X ? X.u.howto.map((h, k) => ({ n: String(k + 1), lead: h[0], text: h[1] })) : HOWTO,
       lead: 'font-weight: 700; color: ' + p.text,
       bullet: t.num + '; font-size: 15px; color: ' + p.acc + '; padding-top: 2px',
 
       logged: s.logged, notLogged: !s.logged,
       working: !s.logged && !resting, resting,
-      setSegs: [0, 1, 2].map((i) => ({ style: 'height: 3px; background: ' + (i < s.setsDone ? p.acc : i === s.setsDone ? p.text : p.s2) })),
+      setSegs: Array.from({ length: Z.saetze }, (x, i) => i).map((i) => ({ style: 'height: 3px; background: ' + (i < s.setsDone ? p.acc : i === s.setsDone ? p.text : p.s2) })),
       doneSet,
       doneBtn: t.btn + '; text-align: left',
       doneSub: 'font-family: ' + p.num + '; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: 0.75',
-      doneSubText: 'Satz ' + setNo + ' · ' + REPS + ' × ' + KG + ' kg',
+      doneSubText: 'Satz ' + setNo + ' · ' + Z.wdh + ' × ' + kgT(Z.kg) + ' kg',
       adjustBtn: t.ghost + '; height: 56px; display: flex; align-items: center; justify-content: center; text-decoration: none; padding: 0 18px',
       nextSet: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted,
-      nextSetText: 'Gleich: Satz ' + setNo + ' · ' + REPS + ' × ' + KG + ' kg',
+      nextSetText: 'Gleich: Satz ' + setNo + ' · ' + Z.wdh + ' × ' + kgT(Z.kg) + ' kg',
       restText: mmss,
       restLabelText: over ? 'Pause vorbei' : 'Pause',
       restLabel: t.label + (over ? '; color: ' + p.acc : ''),
       restNum: 'font-family: ' + p.num + '; font-size: 40px; line-height: 1; letter-spacing: -0.03em; color: ' + (over ? p.acc : p.text),
-      skipRest: () => this.update({ restEnd: 0 }),
+      skipRest: () => { this.update({ restEnd: 0 }); if (F) F.pause(X.i, 0); },
       restGo: t.btn + '; width: auto; min-width: 150px; gap: 14px',
       restTrack: 'height: 3px; background: ' + p.s2,
       restFill: 'height: 100%; background: ' + p.acc + '; width: ' + (resting && !over ? Math.round(left / s.restTotal * 100) : 0) + '%; transition: width 0.25s linear',
-      undo: () => this.update({ logged: false, feel: null, setsDone: 0, restEnd: 0 }),
+      undo: () => { this.update({ logged: false, feel: null, setsDone: 0, restEnd: 0 }); if (F) F.zuruecksetzen(X.i); },
       checkBox: 'width: 22px; height: 22px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: ' + p.acc + '; color: ' + p.onAcc,
       loggedText: t.num + '; font-size: 15px',
       smallLink: t.link + '; padding: 6px 0',
       feelLabel: t.label + '; padding-right: 6px',
-      feelOpts: ['Locker', 'Passt', 'Am Limit'].map((l) => ({ label: l, on: s.feel === l, style: t.opt(s.feel === l) + '; height: 44px; font-size: 13px', pick: () => this.setState({ feel: s.feel === l ? null : l }) }))
+      feelOpts: ['Locker', 'Passt', 'Am Limit'].map((l) => ({ label: l, on: s.feel === l, style: t.opt(s.feel === l) + '; height: 44px; font-size: 13px', pick: () => { const v = s.feel === l ? null : l; this.setState({ feel: v }); if (F) F.gefuehl(X.i, v); } }))
     };
   }
 }
@@ -343,7 +356,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     <a href=${v.planHref} aria-label="Zurück zum Tagesplan" style=${v.backStyle}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
     </a>
-    <span style=${v.centerLabel}>Übung 1 von 6</span>
+    <span style=${v.centerLabel}>${v.exCount}</span>
     <a href="#" aria-label="Übung tauschen" style=${v.backStyle}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg>
     </a>
@@ -352,7 +365,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div style=${v.scroll}>
     <div style=${v.titleWrap}>
       <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start">
-        <h1 style=${v.titleStyle}>Crunch an der Bauchmaschine</h1>
+        <h1 style=${v.titleStyle}>${v.exTitle}</h1>
         ${v.hasHint ? html`
           <button onClick=${v.toggleHint} aria-expanded=${v.hintOpen} aria-label="Hinweis vom Coach" style=${v.hintBtn}>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${v.hintIcon}></path></svg>
@@ -360,8 +373,8 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
         ` : null}
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 4px 14px">
-        <span style=${v.legendItem}><span style=${v.dotMain}></span>Gerader Bauchmuskel</span>
-        <span style=${v.legendItem}><span style=${v.dotSec}></span>Schräge Bauchmuskeln</span>
+        <span style=${v.legendItem}><span style=${v.dotMain}></span>${v.exMain}</span>
+        ${v.hasSec ? html`<span style=${v.legendItem}><span style=${v.dotSec}></span>${v.exSec}</span>` : null}
       </div>
     </div>
 
@@ -381,7 +394,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
 
     <div style=${v.tempoRow}>
       <span style=${v.t.label}>Tempo</span>
-      <span style=${v.tempoVal}>1 s ein · 1 s halten · 3 s zurück</span>
+      <span style=${v.tempoVal}>${v.tempoText}</span>
     </div>
 
     <div style=${v.statGrid}>
@@ -422,7 +435,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
 
     <div style=${v.descWrap}>
       <span style=${v.stepsHead}>Ausführung im Detail</span>
-      <p style=${v.t.body}>Du rollst den Oberkörper gegen das Gewicht nach vorn ein. Das Becken bleibt auf dem Sitz, die Arme halten nur die Rolle.</p>
+      <p style=${v.t.body}>${v.exInfo}</p>
       <div style="display: flex; flex-direction: column; gap: 14px; padding: 0 0 8px">
         ${(v.howto || []).map((it) => html`
           <div style="display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: start">
@@ -437,7 +450,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div style=${v.t.footer}>
     ${v.notLogged ? html`
       <div style="display: flex; flex-direction: column; gap: 10px">
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px">
+        <div style=${v.segGrid}>
           ${(v.setSegs || []).map((sg) => html`
             <span style=${sg.style}></span>
           `)}
@@ -474,7 +487,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
           <div style="display: flex; align-items: center; gap: 10px; min-width: 0">
             <span style=${v.checkBox}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
-            <span style=${v.loggedText}>3 × 15 · 30 kg</span>
+            <span style=${v.loggedText}>${v.loggedSum}</span>
           </div>
           <button onClick=${v.undo} style=${v.smallLink}>Rückgängig</button>
         </div>
@@ -484,8 +497,8 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
             <button onClick=${o.pick} aria-pressed=${o.on} style=${o.style}>${o.label}</button>
           `)}
         </div>
-        <a href=${v.planHref} style=${v.t.btn}>
-          <span>Weiter: Brustpresse</span>
+        <a href=${v.nextHref} style=${v.t.btn}>
+          <span>${v.nextText}</span>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
         </a>
       </div>

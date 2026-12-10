@@ -28,8 +28,8 @@ function makeTheme(v, round, accent) {
     block: A ? 'margin: 0 16px 12px; background: ' + p.s1 + '; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px' + (C ? '' : '; background: ' + p.s1),
     plain: A ? 'margin: 0 16px 12px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px',
     coachTag: tag(p.coach, p.onCoach),
-    cbWrap: 'padding: 18px 20px 16px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 12px',
-    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
+    cbWrap: 'padding: 12px 20px 12px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 10px',
+    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 10px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
     cbTail: 'position: absolute; left: -7px; top: 16px; width: 12px; height: 12px; background: ' + (p.s2 || p.s1) + '; border-left: 1px solid ' + (p.idle || p.line) + '; border-bottom: 1px solid ' + (p.idle || p.line) + '; transform: rotate(45deg)',
     cbHead: 'position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 20px',
     cbBy: 'position: relative; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.acc,
@@ -37,7 +37,7 @@ function makeTheme(v, round, accent) {
     // coach icon (person with small speech bubble, same as the hint symbol) beside the COACH label
     coachD: 'M8.5 8a3 3 0 1 0 0.01 0M2.5 20c.7-3.4 3-5.5 6-5.5s5.3 2.1 6 5.5M15 3.5h6.5v5H18l-2 2v-2h-1z',
     cbByRow: 'position: relative; display: inline-flex; align-items: center; gap: 8px; color: ' + p.acc,
-    cbChatBtn: 'position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 6px 0 -8px -2px; padding: 0 2px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.acc,
+    cbChatBtn: 'position: relative; align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: -12px -10px -12px 0; padding: 0 8px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: ' + p.muted,
     newTag: A ? tag(p.coach, p.onCoach) : tag(p.text, p.bg),
     nowTag: tag(p.acc, p.onAcc),
     mutedTag: tag(A ? p.s2 : 'transparent', p.muted) + (A ? '' : '; box-shadow: inset 0 0 0 1px ' + p.idle),
@@ -158,10 +158,12 @@ const EX = [
   { name: 'Rudern am Kabel', value: '3 × 12 · 45 kg', feel: 'Passt' },
   { name: 'Seitheben am Kabel', value: '3 × 15 · 7,5 kg', feel: 'Locker' }
 ];
+// In the phone app the finished exercises come from the running training in the app's store (window.__fit); the canvas shows this demo.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { note: false, sauna: false, rounds: 3, mins: 10 };
+    this.state = { note: false, noteText: '', sauna: false, rounds: 3, mins: 10 };
   }
   renderVals() { return caseFix(this.vals(), this.props.titel); }
   vals() {
@@ -170,6 +172,26 @@ class Component extends DCLogic {
     const cell = (i) => 'display: flex; flex-direction: column; gap: 4px; padding: 14px ' + (i === 2 ? '20px' : '12px') + ' 14px ' + (i === 0 ? '20px' : '12px') + (i < 2 ? '; border-right: 1px solid ' + p.line : '');
     const pending = this.props.sync === 'Offen';
     const CLOUD = 'M7 19h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 10.1 4.5 4.5 0 0 0 7 19z';
+    const F = FIT(), L = F ? F.daten().laufend : null;
+    const kgT = (k) => String(k).replace('.', ',');
+    const now = Date.now();
+    const done = L ? L.order.map((id) => Object.assign({ id, u: F.uebungen[id] }, L.ex[id])).filter((x) => x.saetze.length) : null;
+    const live = done ? done.map((x) => {
+      const sv = x.saetze, same = sv.every((y) => y.wdh === sv[0].wdh && y.kg === sv[0].kg);
+      const rec = F.rekord(x.id, sv, L.d);
+      return {
+        name: x.u.kurz, feel: x.e || '',
+        value: same ? sv.length + ' × ' + sv[0].wdh + ' · ' + kgT(sv[0].kg) + ' kg' : sv.map((y) => y.wdh).join(' · ') + ' × ' + kgT(sv[sv.length - 1].kg) + ' kg',
+        changed: sv.length !== x.ziel.saetze || sv.some((y) => y.wdh !== x.ziel.wdh || y.kg !== x.ziel.kg),
+        record: rec ? 'vorher ' + rec.wdh + ' × ' + kgT(rec.kg) + ' kg' : null,
+        vol: sv.reduce((a, y) => a + y.wdh * y.kg, 0) * (x.u.jeHand || x.u.jeSeite ? 2 : 1)
+      };
+    }) : null;
+    const mins = L && L.start ? Math.max(1, Math.round((now - L.start) / 60000)) : 0;
+    const d0 = new Date();
+    const vol = live ? live.reduce((a, x) => a + x.vol, 0) : 0;
+    const recs = live ? live.filter((x) => x.record).length : 0;
+    const kg = F && F.gewicht().length ? F.gewicht()[F.gewicht().length - 1].kg : 78;
     return {
       t,
       sync: {
@@ -186,18 +208,27 @@ class Component extends DCLogic {
       head: 'padding: calc(env(safe-area-inset-top, 20px) + 22px) 20px 18px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid ' + p.line,
       lead: 'font-size: 15px; line-height: 1.45; color: ' + p.muted,
       statRow: 'display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid ' + p.line,
-      stats: [
+      stats: (live ? [
+        { value: '≈ ' + Math.round(5 * kg * mins / 60), label: 'kcal, geschätzt' },
+        { value: Math.round(vol).toLocaleString('de-DE'), label: 'kg bewegt' },
+        { value: String(recs), label: recs === 1 ? 'neuer Rekord' : 'neue Rekorde' }
+      ] : [
         { value: '≈ 410', label: 'kcal, geschätzt' },
         { value: '7.260', label: 'kg bewegt' },
         { value: '1', label: 'neuer Rekord' }
-      ].map((x, i) => Object.assign(x, { style: cell(i) })),
+      ]).map((x, i) => Object.assign(x, { style: cell(i) })),
       statNum: 'font-family: ' + p.num + '; font-size: 24px',
       smallMuted: 'font-size: 13px; line-height: 1.4; color: ' + p.muted,
       recordWrap: 'display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 16px 20px; background: ' + p.s1 + '; border-bottom: 1px solid ' + p.line + '; box-shadow: inset 3px 0 0 ' + p.acc,
       recordName: 'font-size: 17px; font-weight: 700; text-transform: uppercase',
       recordVal: 'font-family: ' + p.num + '; font-size: 17px; color: ' + p.acc,
       listHead: 'display: flex; justify-content: space-between; padding: 18px 20px 8px',
-      rows: EX.map((e, i) => ({
+      dateLine: L ? F.WDL[d0.getDay()] + ', ' + d0.getDate() + '. ' + F.MON[d0.getMonth()] + ' · ' + mins + ' min' : 'Mittwoch, 9. Dezember · 58 min',
+      leadText: L ? L.titel + ' · ' + live.length + (live.length === 1 ? ' Übung' : ' Übungen') : 'Oberkörper · Bauch · 6 Übungen',
+      noteVal: this.state.noteText,
+      onNote: (e) => this.setState({ noteText: e.currentTarget.value }),
+      submit: () => { if (L) F.abschliessen({ notiz: this.state.noteText || '', sauna: this.state.sauna ? { gaenge: this.state.rounds, min: this.state.mins } : null }); },
+      rows: (live || EX).map((e, i) => ({
         name: e.name, value: e.value, feel: e.feel, changed: !!e.changed, isRecord: !!e.record, before: e.record || '',
         row: 'display: grid; grid-template-columns: minmax(0, 1fr) auto 64px; gap: 10px; align-items: center; padding: 11px 20px; border-top: 1px solid ' + p.line + (i === EX.length - 1 ? '; border-bottom: 1px solid ' + p.line : ''),
         valStyle: 'font-family: ' + p.num + '; font-size: 13px; color: ' + (e.record ? p.acc : p.muted),
@@ -225,14 +256,14 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div style=${v.scroll}>
     <div style=${v.head}>
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
-        <span style=${v.t.label}>Mittwoch, 9. Dezember · 58 min</span>
+        <span style=${v.t.label}>${v.dateLine}</span>
         <span style=${v.sync.style}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${v.sync.icon}></path></svg>
           <span>${v.sync.text}</span>
         </span>
       </div>
       <h1 style=${v.title}>Training erledigt.</h1>
-      <span style=${v.lead}>Oberkörper · Bauch · 6 Übungen</span>
+      <span style=${v.lead}>${v.leadText}</span>
     </div>
 
     <div style=${v.statRow}>
@@ -294,7 +325,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       ` : null}
       ${v.noteOpen ? html`
         <span style=${v.t.label}>Notiz</span>
-        <textarea rows="3" aria-label="Notiz zum Training" style=${v.noteField}></textarea>
+        <textarea rows="3" aria-label="Notiz zum Training" value=${v.noteVal} onInput=${v.onNote} style=${v.noteField}></textarea>
       ` : null}
       <div style="display: flex; gap: 24px">
         ${v.noteClosed ? html`
@@ -308,7 +339,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   </div>
 
   <div style=${v.t.footer}>
-    <a href="R7_Overview.dc.html" style=${v.t.btn}>
+    <a href="R7_Overview.dc.html" onClick=${v.submit} style=${v.t.btn}>
       <span>Absenden</span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L20 4l-6 16-3-7zM11 13l9-9"></path></svg>
     </a>

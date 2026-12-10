@@ -1,4 +1,5 @@
 import { html, render } from './vendor/htm-preact.js';
+import fit from './store.js';
 import Overview from './screens/Overview.js';
 import Settings from './screens/Settings.js';
 import Checkin from './screens/Checkin.js';
@@ -16,22 +17,21 @@ let accent = localStorage.getItem('akzent') || 'Lime';
 let depth = 0; // in-app steps, so a back arrow can go back to where you came from
 
 const today = () => new Date().toDateString();
-// Screens check this flag to keep the current exercise (sets done, running pause) when you leave and come back.
 window.__fitApp = true;
-const endTraining = () => ['trainingSeit', 'fitSatz', 'pauseBis'].forEach((k) => localStorage.removeItem(k));
+// old keys from the click prototype; the store keeps the training now
+['trainingSeit', 'fitSatz', 'pauseBis', 'erledigtAm'].forEach((k) => localStorage.removeItem(k));
 
 function current() {
   const m = location.hash.match(/^#\/(\w+)/);
   return m && ROUTES[m[1]] ? m[1] : 'Overview';
 }
 
-// A started training stays "running" until the finish screen opens.
-function trackTraining(name) {
-  if (TRAINING.includes(name) && !localStorage.getItem('trainingSeit')) localStorage.setItem('trainingSeit', String(Date.now()));
-  if (name === 'Done') { endTraining(); localStorage.setItem('erledigtAm', today()); }
-  // forgotten trainings (older than 4 hours) do not count as running any more
-  const seit = Number(localStorage.getItem('trainingSeit') || 0);
-  if (seit && Date.now() - seit > 4 * 3600 * 1000 && !TRAINING.includes(name)) endTraining();
+// the running training (started with the first logged set) and its pause between sets
+function trainingInfo() {
+  const L = fit.daten().laufend;
+  if (!L || !L.start || L.d !== fit.key(new Date())) return { seit: null, pauseBis: null };
+  const pb = Math.max(0, ...L.order.map((id) => (!L.ex[id].fertig && L.ex[id].pauseBis) || 0));
+  return { seit: String(L.start), pauseBis: pb ? String(pb) : null };
 }
 
 // Keep the screen on during a training (Home Screen web apps support this since iOS 18.4).
@@ -53,19 +53,18 @@ async function updateWakeLock(name) {
 
 function draw() {
   const name = current();
-  trackTraining(name);
   updateWakeLock(name);
   const Screen = ROUTES[name];
-  const seit = localStorage.getItem('trainingSeit');
+  const { seit, pauseBis } = trainingInfo();
   const running = seit && !TRAINING.includes(name) ? 'Läuft' : 'Nein';
   const checkin = localStorage.getItem('checkinAm') === today() ? 'Erledigt' : 'Offen';
-  const heuteErledigt = localStorage.getItem('erledigtAm') === today() ? 'Ja' : 'Nein';
-  const pauseBis = seit ? localStorage.getItem('pauseBis') : null;
-  // demo states for checks, e.g. #/Overview?heute=Ruhetag
+  const heuteErledigt = fit.heute().st === 'erledigt' ? 'Ja' : 'Nein';
+  // route parameters, e.g. #/Detail?u=2 (exercise 3 of today)
   const demo = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
-  render(html`<${Screen} key=${name} akzent=${accent} training=${running} trainingSeit=${seit} pauseBis=${pauseBis} checkin=${checkin} heuteErledigt=${heuteErledigt} ...${demo} />`, root);
+  render(html`<${Screen} key=${location.hash || name} akzent=${accent} training=${running} trainingSeit=${seit} pauseBis=${pauseBis} checkin=${checkin} heuteErledigt=${heuteErledigt} ...${demo} />`, root);
 }
 
+window.__redraw = () => draw();
 window.__setAccent = (a) => {
   accent = a;
   localStorage.setItem('akzent', a);
@@ -77,16 +76,19 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('a');
   if (!a) return;
   const href = a.getAttribute('href') || '';
-  const m = href.match(/R7S?_(\w+)\.dc\.html$/);
+  const m = href.match(/R7S?_(\w+)\.dc\.html(\?[^#]*)?$/);
   if (m && ROUTES[m[1]]) {
     e.preventDefault();
     if (a.dataset.checkin === 'done') localStorage.setItem('checkinAm', today());
     const label = a.getAttribute('aria-label') || '';
     if ((label.startsWith('Zurück') || label === 'Schließen' || a.dataset.checkin === 'done') && depth > 0) {
       history.back();
+    } else if (m[1] === current()) {
+      // next exercise: replace the screen instead of stacking it, so back still leads to the plan
+      location.replace('#/' + m[1] + (m[2] || ''));
     } else {
       depth += 1;
-      location.hash = '#/' + m[1];
+      location.hash = '#/' + m[1] + (m[2] || '');
     }
   } else if (href === '#' || href === '') {
     e.preventDefault();

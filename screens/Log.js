@@ -151,14 +151,18 @@ function caseFix(v, mode) {
 }
 
 const PLAN = { reps: 15, w: 30 };
+// In the phone app the sets come from the app's store (window.__fit); the canvas shows this demo.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 const SW = 76; // width of the trash button behind a swiped set
 class Component extends DCLogic {
   constructor(props) {
     super(props);
+    const X = FIT() ? FIT().uebung() : null;
+    const plan = X ? { reps: X.ziel.wdh, w: X.ziel.kg } : PLAN;
     this.state = {
       open: props && props.bearbeiten === 'Ja' ? 2 : null,
-      sets: [{ reps: 15, w: 30 }, { reps: 15, w: 30 }, { reps: 12, w: 30 }],
-      q: 'Sauber', e: null, r: null, note: false,
+      sets: X ? (X.saetze.length ? X.saetze : Array.from({ length: X.ziel.saetze }, () => ({ wdh: plan.reps, kg: plan.w }))).map((x) => ({ reps: x.wdh, w: x.kg })) : [{ reps: 15, w: 30 }, { reps: 15, w: 30 }, { reps: 12, w: 30 }],
+      q: 'Sauber', e: X ? X.e : null, r: X ? X.r : null, note: !!(X && X.notiz), noteText: X ? X.notiz : '',
       swiped: props && props.wischen === 'Ja' ? 2 : null, dragI: null, dragX: 0
     };
   }
@@ -193,6 +197,9 @@ class Component extends DCLogic {
   renderVals() { return caseFix(this.vals(), this.props.titel); }
   vals() {
     const t = makeTheme('M', 'R7', this.props.akzent ?? 'Lime');
+    const X = FIT() ? FIT().uebung() : null;
+    const PLAN = X ? { reps: X.ziel.wdh, w: X.ziel.kg } : { reps: 15, w: 30 };
+    const kgT = (k) => String(k).replace('.', ',');
     const p = t.p, s = this.state;
     const lineC = p.line;
     const fmt = (x) => String(x).replace('.', ',');
@@ -210,7 +217,10 @@ class Component extends DCLogic {
       };
     };
     const repVals = []; for (let r = 1; r <= 30; r++) repVals.push(r);
-    const kgVals = []; for (let k = 0; k <= 150; k += 2.5) kgVals.push(k);
+    const kgStep = X && X.u.schritt < 2.5 ? 1 : 2.5;
+    const kgVals = []; for (let k = 0; k <= (kgStep < 2.5 ? 60 : 200); k += kgStep) kgVals.push(k);
+    s.sets.forEach((x) => { if (!kgVals.includes(x.w)) kgVals.push(x.w); });
+    kgVals.sort((a, b) => a - b);
     let changedCount = 0;
     const rows = s.sets.map((set, i) => {
       const open = s.open === i;
@@ -277,6 +287,11 @@ class Component extends DCLogic {
       openNote: () => this.setState({ note: true }),
       noteField: 'width: 100%; box-sizing: border-box; resize: none; padding: 10px 12px; border: 1px solid ' + p.idle + '; border-radius: ' + p.rs + 'px; background: ' + p.bg + '; color: ' + p.text + '; font-family: inherit; font-size: 15px; line-height: 1.4; outline: none',
       saveSub: 'font-family: ' + p.num + '; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: 0.75',
+      exShort: X ? X.u.kurz : 'Bauchmaschine',
+      goalText: X ? X.ziel.saetze + ' × ' + X.ziel.wdh + ' · ' + kgT(X.ziel.kg) + ' kg · ' + X.ziel.pause + ' s Pause' : '3 × 15 · 30 kg · 60 s Pause',
+      noteVal: s.noteText || '',
+      onNote: (e) => this.setState({ noteText: e.currentTarget.value }),
+      save: () => { if (X) FIT().anpassen(X.i, { saetze: s.sets.map((x) => ({ wdh: x.reps, kg: x.w })), e: s.e, r: s.r, notiz: s.noteText || '', pauseBis: 0 }); },
       saveText: s.sets.length + ' Sätze · ' + (changedCount === 0 ? 'wie geplant' : changedCount + ' geändert')
     };
   }
@@ -288,7 +303,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     </a>
     <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0">
       <span style=${v.t.label}>Anpassen</span>
-      <span style=${v.exName}>Bauchmaschine</span>
+      <span style=${v.exName}>${v.exShort}</span>
     </div>
     <span></span>
   </div>
@@ -296,7 +311,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div style=${v.scroll}>
     <div style=${v.goalRow}>
       <span style=${v.t.label}>Plan</span>
-      <span style=${v.goalNum}>3 × 15 · 30 kg · 60 s Pause</span>
+      <span style=${v.goalNum}>${v.goalText}</span>
     </div>
 
     ${(v.rows || []).map((r) => html`
@@ -367,13 +382,13 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
         <button onClick=${v.openNote} style=${v.noteLink}>+ Notiz</button>
       ` : null}
       ${v.noteOpen ? html`
-        <textarea rows="2" aria-label="Notiz" style=${v.noteField}></textarea>
+        <textarea rows="2" aria-label="Notiz" value=${v.noteVal} onInput=${v.onNote} style=${v.noteField}></textarea>
       ` : null}
     </div>
   </div>
 
   <div style=${v.t.footer}>
-    <a href=${v.planHref} style=${v.t.btn}>
+    <a href=${v.planHref} onClick=${v.save} style=${v.t.btn}>
       <span>Speichern</span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
     </a>

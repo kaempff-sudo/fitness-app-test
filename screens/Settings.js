@@ -152,10 +152,13 @@ function caseFix(v, mode) {
 
 const WHIST = [77.8, 77.9, 77.7, 78.0, 78.1, 78.0, 78.3, 78.4];
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+// In the phone app profile, weight and plan settings live in the app's store (window.__fit); the canvas shows this demo.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { editing: false, weight: 78.4, days: { Di: true, Mi: true, Fr: true, So: true }, shift: true, accent: null };
+    const F = FIT(), W = F ? F.gewicht() : null, P = F ? F.profil() : null;
+    this.state = { editing: false, weight: W && W.length ? W[W.length - 1].kg : 78.4, days: P ? Object.fromEntries(P.tage.map((d) => [d, true])) : { Di: true, Mi: true, Fr: true, So: true }, shift: P ? P.verschieben : true, accent: null, msg: null };
   }
   renderVals() { return caseFix(this.vals(), this.props.titel); }
   vals() {
@@ -167,9 +170,11 @@ class Component extends DCLogic {
     const vals = []; for (let k = 700; k <= 900; k++) vals.push(k / 10);
     const cur = Math.round(s.weight * 10) / 10;
     const idx = Math.max(0, vals.indexOf(cur));
-    const wh = WHIST.slice(0, 7).concat([s.weight]);
+    const F = FIT(), P = F ? F.profil() : null;
+    const W = F ? F.gewicht().slice(-8).map((x) => x.kg) : null;
+    const wh = W ? (W.length > 1 ? W : [s.weight, s.weight]) : WHIST.slice(0, 7).concat([s.weight]);
     const mn = Math.min.apply(null, wh) - 0.1, mx = Math.max.apply(null, wh) + 0.1;
-    const wPts = wh.map((v, i) => (i * 120 / 7).toFixed(1) + ',' + (36 - (v - mn) / (mx - mn) * 32).toFixed(1)).join(' ');
+    const wPts = wh.map((v, i) => (i * 120 / (wh.length - 1)).toFixed(1) + ',' + (36 - (v - mn) / (mx - mn) * 32).toFixed(1)).join(' ');
     const dayCount = DAYS.filter((x) => s.days[x]).length;
     const row = 'display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 20px; box-sizing: border-box; border-bottom: 1px solid ' + p.line;
     return {
@@ -184,7 +189,7 @@ class Component extends DCLogic {
       weightText: fmt(cur.toFixed(1)),
       wPts,
       editing: s.editing,
-      toggleEdit: () => this.setState({ editing: !s.editing }),
+      toggleEdit: () => { if (s.editing && F) F.gewichtSetzen(s.weight); this.setState({ editing: !s.editing }); },
       editLabel: s.editing ? 'OK' : 'Eintragen',
       editBtn: s.editing ? t.ghost + '; border-color: ' + p.acc + '; background: ' + p.acc + '; color: ' + p.onAcc : t.ghost,
       wheel: {
@@ -198,9 +203,45 @@ class Component extends DCLogic {
       wheelBox: 'position: relative; height: 160px; border-radius: ' + p.rs + 'px; overflow: hidden; box-shadow: inset 0 0 0 1px ' + p.idle,
       wheelBand: 'position: absolute; left: 8px; right: 8px; top: 60px; height: 40px; pointer-events: none; border-top: 1px solid ' + p.acc + '; border-bottom: 1px solid ' + p.acc,
       wheelScroll: 'position: relative; height: 160px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; display: flex; flex-direction: column; outline: none; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent)',
+      weightTrend: (() => {
+        if (!F) return '+0,6 kg in 8 Wochen';
+        const all = F.gewicht();
+        if (!all.length) return 'Noch kein Eintrag';
+        if (all.length === 1) return 'Erster Eintrag';
+        const lim = F.key(F.plus(new Date(), -56)), old = all.find((x) => x.d >= lim) || all[0], d = all[all.length - 1].kg - old.kg;
+        const wk = Math.max(1, Math.round((F.day(all[all.length - 1].d) - F.day(old.d)) / 6048e5));
+        return (d > 0 ? '+' : d < 0 ? '−' : '±') + fmt(Math.abs(d).toFixed(1)) + ' kg in ' + wk + (wk === 1 ? ' Woche' : ' Wochen');
+      })(),
+      weightAria: F ? 'Gewichtsverlauf der letzten Einträge' : 'Gewicht der letzten 8 Wochen, leicht steigend',
+      goalText: P ? P.ziel : 'Muskelaufbau',
+      durText: 'ca. ' + (P ? P.dauer : 60) + ' min',
+      exclCount: String(P ? P.ausgeschlossen.length : 2),
+      exportInfo: s.msg && s.msg.k === 'e' ? s.msg.t : 'Datei',
+      importInfo: s.msg && s.msg.k === 'i' ? s.msg.t : 'Datei',
+      exportData: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!F) return;
+        const name = 'training-' + F.key(new Date()) + '.json';
+        const file = new File([F.export()], name, { type: 'application/json' });
+        const done = (t) => this.setState({ msg: { k: 'e', t } });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: name }).then(() => done('Gesichert'), () => done('Abgebrochen'));
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); done('Gespeichert'); }
+      },
+      importData: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!F) return;
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = '.json,application/json';
+        inp.onchange = () => {
+          const f = inp.files && inp.files[0];
+          if (!f) return;
+          f.text().then((txt) => { const n = F.import(txt); this.setState({ msg: { k: 'i', t: n + (n === 1 ? ' Training' : ' Trainings') } }); }).catch(() => this.setState({ msg: { k: 'i', t: 'Datei passt nicht' } }));
+        };
+        inp.click();
+      },
       body: [
-        { label: 'Größe', value: '1,82 m' },
-        { label: 'Geburtsdatum', value: 'März 1992' }
+        { label: 'Größe', value: P ? fmt(P.groesse.toFixed(2)) + ' m' : '1,82 m' },
+        { label: 'Geburtsdatum', value: F ? F.geburtText() : 'März 1992' }
       ],
       groupHead: 'padding: 22px 20px 8px; border-bottom: 1px solid ' + p.line,
       row,
@@ -212,9 +253,9 @@ class Component extends DCLogic {
       rowVal: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted,
       rowValText: 'font-size: 13px; color: ' + p.muted,
       dayCount,
-      days: DAYS.map((x) => ({ label: x, on: !!s.days[x], pick: () => this.setState({ days: Object.assign({}, s.days, { [x]: !s.days[x] }) }), style: t.opt(!!s.days[x]) + '; height: 40px; padding: 0; font-size: 13px' })),
+      days: DAYS.map((x) => ({ label: x, on: !!s.days[x], pick: () => { const d = Object.assign({}, s.days, { [x]: !s.days[x] }); this.setState({ days: d }); if (F) F.profilSetzen({ tage: DAYS.filter((k) => d[k]) }); }, style: t.opt(!!s.days[x]) + '; height: 40px; padding: 0; font-size: 13px' })),
       shiftOn: s.shift,
-      toggleShift: () => this.setState({ shift: !s.shift }),
+      toggleShift: () => { this.setState({ shift: !s.shift }); if (F) F.profilSetzen({ verschieben: !s.shift }); },
       switchTrack: 'position: relative; flex-shrink: 0; width: 48px; height: 28px; padding: 0; border: 1px solid ' + (s.shift ? p.acc : p.idle) + '; border-radius: ' + p.rs + 'px; background: ' + (s.shift ? p.acc : 'transparent') + '; cursor: pointer',
       switchKnob: 'position: absolute; top: 3px; left: ' + (s.shift ? 23 : 3) + 'px; width: 20px; height: 20px; background: ' + (s.shift ? p.onAcc : p.muted) + '; transition: left 0.15s',
       swatches: [['Lime', '#C5F36B'], ['Mint', '#3EE0B0'], ['Kobalt', '#5B7CFF'], ['Gelb', '#FFD23F'], ['Violett', '#A98BFF'], ['Orange', '#FF6B2C']].map(([n, c]) => ({
@@ -238,11 +279,11 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     <div style=${v.rowCol}>
       <div style="display: flex; justify-content: space-between; align-items: baseline">
         <span style=${v.rowLabel}>Gewicht</span>
-        <span style=${v.smallMuted}>+0,6 kg in 8 Wochen</span>
+        <span style=${v.smallMuted}>${v.weightTrend}</span>
       </div>
       <div style="display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: end">
         <span style=${v.wNum}>${v.weightText}<span style=${v.wUnit}> kg</span></span>
-        <svg width="100%" height="32" viewBox="0 0 120 40" preserveAspectRatio="none" aria-label="Gewicht der letzten 8 Wochen, leicht steigend" role="img"><polyline points=${v.wPts} fill="none" stroke=${v.acc} stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"></polyline></svg>
+        <svg width="100%" height="32" viewBox="0 0 120 40" preserveAspectRatio="none" aria-label=${v.weightAria} role="img"><polyline points=${v.wPts} fill="none" stroke=${v.acc} stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"></polyline></svg>
         <button onClick=${v.toggleEdit} style=${v.editBtn}>${v.editLabel}</button>
       </div>
       ${v.editing ? html`
@@ -269,7 +310,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     <div style=${v.groupHead}><span style=${v.t.label}>Ziel und Plan</span></div>
     <div style=${v.row}>
       <span style=${v.rowLabel}>Ziel</span>
-      <span style=${v.rowValText}>Muskelaufbau</span>
+      <span style=${v.rowValText}>${v.goalText}</span>
     </div>
     <div style=${v.rowCol}>
       <div style="display: flex; justify-content: space-between; align-items: baseline">
@@ -284,7 +325,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     </div>
     <div style=${v.row}>
       <span style=${v.rowLabel}>Dauer pro Training</span>
-      <span style=${v.rowVal}>ca. 60 min</span>
+      <span style=${v.rowVal}>${v.durText}</span>
     </div>
     <div style=${v.row}>
       <span style=${v.rowLabel}>Automatisch verschieben</span>
@@ -292,7 +333,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     </div>
     <a href="#" style=${v.linkRow}>
       <span style=${v.rowLabel}>Ausgeschlossene Übungen</span>
-      <span style=${v.rowVal}>2</span>
+      <span style=${v.rowVal}>${v.exclCount}</span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
     </a>
 
@@ -305,9 +346,14 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
         `)}
       </div>
     </div>
-    <a href="#" style=${v.linkRow}>
-      <span style=${v.rowLabel}>Logs exportieren</span>
-      <span style=${v.rowVal}>CSV</span>
+    <a href="#" onClick=${v.exportData} style=${v.linkRow}>
+      <span style=${v.rowLabel}>Daten sichern</span>
+      <span style=${v.rowVal}>${v.exportInfo}</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    </a>
+    <a href="#" onClick=${v.importData} style=${v.linkRow}>
+      <span style=${v.rowLabel}>Daten laden</span>
+      <span style=${v.rowVal}>${v.importInfo}</span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
     </a>
     <div style=${v.rowLast}>

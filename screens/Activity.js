@@ -28,8 +28,8 @@ function makeTheme(v, round, accent) {
     block: A ? 'margin: 0 16px 12px; background: ' + p.s1 + '; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px' + (C ? '' : '; background: ' + p.s1),
     plain: A ? 'margin: 0 16px 12px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px',
     coachTag: tag(p.coach, p.onCoach),
-    cbWrap: 'padding: 18px 20px 16px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 12px',
-    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
+    cbWrap: 'padding: 12px 20px 12px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 10px',
+    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 10px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
     cbTail: 'position: absolute; left: -7px; top: 16px; width: 12px; height: 12px; background: ' + (p.s2 || p.s1) + '; border-left: 1px solid ' + (p.idle || p.line) + '; border-bottom: 1px solid ' + (p.idle || p.line) + '; transform: rotate(45deg)',
     cbHead: 'position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 20px',
     cbBy: 'position: relative; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.acc,
@@ -37,7 +37,7 @@ function makeTheme(v, round, accent) {
     // coach icon (person with small speech bubble, same as the hint symbol) beside the COACH label
     coachD: 'M8.5 8a3 3 0 1 0 0.01 0M2.5 20c.7-3.4 3-5.5 6-5.5s5.3 2.1 6 5.5M15 3.5h6.5v5H18l-2 2v-2h-1z',
     cbByRow: 'position: relative; display: inline-flex; align-items: center; gap: 8px; color: ' + p.acc,
-    cbChatBtn: 'position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 6px 0 -8px -2px; padding: 0 2px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.acc,
+    cbChatBtn: 'position: relative; align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: -12px -10px -12px 0; padding: 0 8px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: ' + p.muted,
     newTag: A ? tag(p.coach, p.onCoach) : tag(p.text, p.bg),
     nowTag: tag(p.acc, p.onAcc),
     mutedTag: tag(A ? p.s2 : 'transparent', p.muted) + (A ? '' : '; box-shadow: inset 0 0 0 1px ' + p.idle),
@@ -171,6 +171,8 @@ const LIFTS = [
 // a training that was started and not finished yet: shown as a bar above the tabs.
 // During a pause between sets the bar shows the rest clock (counts on after the planned time).
 const START = { meta: 'Heute · ca. 60 min', title: 'Oberkörper · Bauch' };
+// In the phone app the numbers come from the app's store (window.__fit); the canvas shows this demo.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 const trainingRun = (props, demoPause, now) => {
   if (!props || props.training !== 'Läuft') return null;
   now = now || Date.now();
@@ -201,7 +203,9 @@ class Component extends DCLogic {
     const t = makeTheme('M', 'R7', this.props.akzent ?? 'Lime');
     const p = t.p, s = this.state;
     const run = trainingRun(this.props, this.demoPause);
-    const start = run || this.props.heuteErledigt === 'Ja' ? null : START;
+    const F = FIT(), A = F ? F.aktivitaet() : null;
+    const start = run || this.props.heuteErledigt === 'Ja' || (A && !A.heute) ? null : A ? { meta: 'Heute · ca. ' + F.profil().dauer + ' min', title: A.heute.title } : START;
+    const LOADX = A ? A.load : LOAD, PASTX = A ? A.past : PAST, LIFTSX = A ? A.lifts : LIFTS;
     const max = 80;
     const cell = (i) => 'display: flex; flex-direction: column; gap: 6px; padding: 14px ' + (i === 2 ? '20px' : '12px') + ' 14px ' + (i === 0 ? '20px' : '12px') + (i < 2 ? '; border-right: 1px solid ' + p.line : '');
     return {
@@ -217,37 +221,40 @@ class Component extends DCLogic {
       head: 'padding: calc(env(safe-area-inset-top, 20px) + 22px) 20px 16px; display: flex; flex-direction: column; gap: 10px',
       todayWrap: 'padding: 0 20px 18px; border-bottom: 1px solid ' + p.line,
       todayCard: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 16px; text-decoration: none; background: ' + p.s1 + '; color: ' + p.text + '; box-shadow: inset 0 0 0 1px ' + (run ? p.acc : p.line),
-      todayLabelText: run ? 'Läuft · ' + (run.pause ? run.title + ' ' : '') + run.meta : 'Heute · ca. 60 min',
+      todayLabelText: run ? 'Läuft · ' + (run.pause ? run.title + ' ' : '') + run.meta : A && !A.heute ? 'Heute' : 'Heute · ca. ' + (F ? F.profil().dauer : 60) + ' min',
       todayLabel: 'font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + (run ? p.acc : p.muted),
       todayTitle: 'font-size: 20px; font-weight: 800; text-transform: uppercase; line-height: 1.05',
       todayMeta: 'font-size: 13px; color: ' + p.muted,
       todayGo: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase',
       statRow: 'display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid ' + p.line,
       weekStats: [
-        { label: 'Woche', value: '1', unit: '/4' },
-        { label: 'Zeit', value: '54', unit: ' min' },
-        { label: 'Rekorde', value: '2', unit: '' }
+        { label: 'Woche', value: A ? String(A.woche.n) : '1', unit: '/' + (A ? A.woche.soll : 4) },
+        { label: 'Zeit', value: A ? String(A.woche.min) : '54', unit: ' min' },
+        { label: 'Rekorde', value: A ? String(A.woche.rek) : '2', unit: '' }
       ].map((x, i) => Object.assign(x, { style: cell(i) })),
       statNum: 'font-family: ' + p.num + '; font-size: 24px; line-height: 1',
       statUnit: 'font-size: 13px; color: ' + p.muted,
       section: 'padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid ' + p.line,
       inTarget: 'font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.acc,
       band: 'position: absolute; left: 0; right: 0; bottom: ' + Math.round(48 / max * 80) + 'px; height: ' + Math.round(24 / max * 80) + 'px; background: rgba(255, 255, 255, 0.06); border-top: 1px dashed ' + p.idle + '; border-bottom: 1px dashed ' + p.idle,
-      loadBars: LOAD.map((x) => ({
+      dateText: A ? A.datum : 'Mittwoch, 9. Dezember',
+      todayTitleText: A ? (A.heute ? A.heute.title : F.heute().st === 'ruhetag' ? 'Ruhetag' : F.heute().titel) : 'Oberkörper · Bauch',
+      todayMetaText: A ? (A.heute ? A.heute.meta : F.heute().st === 'erledigt' ? 'Erledigt · ' + F.dauerMin(F.heute().einheit) + ' min' : F.heute().st === 'laeuft' ? 'Läuft' : (() => { const nx = F.naechstes(); return nx ? 'Nächstes: ' + (nx.tage === 1 ? 'morgen' : F.WDL[nx.d.getDay()]) + ', ' + nx.titel : ''; })()) : '7 Übungen · neu: Bauchmaschine',
+      loadBars: LOADX.map((x) => ({
         day: x.day,
         style: 'display: block; height: ' + Math.max(x.v ? 6 : 2, Math.round(x.v / max * 80)) + 'px; ' + (x.plan ? 'box-shadow: inset 0 0 0 1.5px ' + p.acc + '; background: transparent' : 'background: ' + (x.v ? p.text : p.idle)),
         labelStyle: 'text-align: center; font-family: ' + p.num + '; font-size: 11px; color: ' + (x.plan ? p.acc : p.muted)
       })),
       listHead: 'display: flex; justify-content: space-between; align-items: baseline; padding: 18px 20px 8px',
-      past: PAST.map((r, i) => ({
+      past: PASTX.map((r, i) => ({
         date: r.date, title: r.title, meta: r.meta, record: r.record || '', recordAria: r.recordAria || '', hasRecord: !!r.record,
-        row: 'display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 20px; border-top: 1px solid ' + p.line + (i === PAST.length - 1 ? '; border-bottom: 1px solid ' + p.line : '')
+        row: 'display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 20px; border-top: 1px solid ' + p.line + (i === PASTX.length - 1 ? '; border-bottom: 1px solid ' + p.line : '')
       })),
       recTag: t.nowTag + '; gap: 4px; font-family: ' + p.num + '; font-size: 13px; letter-spacing: 0',
       dateCol: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted,
       pastTitle: 'font-size: 15px; font-weight: 600',
       pastMeta: 'font-size: 13px; color: ' + p.muted,
-      lifts: LIFTS.map((l, i) => {
+      lifts: LIFTSX.map((l, i) => {
         const mn = Math.min.apply(null, l.h.length ? l.h : [0]), mx = Math.max.apply(null, l.h.length ? l.h : [1]);
         const pts = l.h.map((v, k) => (2 + k * 12) + ',' + (19 - (v - mn) / (mx - mn || 1) * 16).toFixed(1)).join(' ');
         return {
@@ -264,7 +271,7 @@ class Component extends DCLogic {
 Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
   <div onScroll=${v.onScroll} style=${v.scroll}>
     <div style=${v.head}>
-      <span style=${v.t.label}>Mittwoch, 9. Dezember</span>
+      <span style=${v.t.label}>${v.dateText}</span>
       <h1 style=${v.t.h1}>Aktivität</h1>
     </div>
 
@@ -272,8 +279,8 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       <a href="R7_Plan.dc.html" style=${v.todayCard}>
         <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
           <span style=${v.todayLabel}>${v.todayLabelText}</span>
-          <span style=${v.todayTitle}>Oberkörper · Bauch</span>
-          <span style=${v.todayMeta}>7 Übungen · neu: Bauchmaschine</span>
+          <span style=${v.todayTitle}>${v.todayTitleText}</span>
+          <span style=${v.todayMeta}>${v.todayMetaText}</span>
         </div>
         <span style=${v.todayGo}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>
