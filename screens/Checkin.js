@@ -28,8 +28,8 @@ function makeTheme(v, round, accent) {
     block: A ? 'margin: 0 16px 12px; background: ' + p.s1 + '; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px' + (C ? '' : '; background: ' + p.s1),
     plain: A ? 'margin: 0 16px 12px; display: flex; flex-direction: column; gap: 10px' : 'border-bottom: 1px solid ' + p.line + '; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px',
     coachTag: tag(p.coach, p.onCoach),
-    cbWrap: 'padding: 18px 20px 16px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 12px',
-    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
+    cbWrap: 'padding: 12px 20px 12px 26px; border-bottom: 1px solid ' + p.line + '; display: flex; flex-direction: column; gap: 10px',
+    cbBubble: 'position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 10px; background: ' + (p.s2 || p.s1) + '; box-shadow: inset 0 0 0 1px ' + (p.idle || p.line),
     cbTail: 'position: absolute; left: -7px; top: 16px; width: 12px; height: 12px; background: ' + (p.s2 || p.s1) + '; border-left: 1px solid ' + (p.idle || p.line) + '; border-bottom: 1px solid ' + (p.idle || p.line) + '; transform: rotate(45deg)',
     cbHead: 'position: relative; display: flex; justify-content: space-between; align-items: center; min-height: 20px',
     cbBy: 'position: relative; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ' + p.acc,
@@ -37,7 +37,7 @@ function makeTheme(v, round, accent) {
     // coach icon (person with small speech bubble, same as the hint symbol) beside the COACH label
     coachD: 'M8.5 8a3 3 0 1 0 0.01 0M2.5 20c.7-3.4 3-5.5 6-5.5s5.3 2.1 6 5.5M15 3.5h6.5v5H18l-2 2v-2h-1z',
     cbByRow: 'position: relative; display: inline-flex; align-items: center; gap: 8px; color: ' + p.acc,
-    cbChatBtn: 'position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 6px 0 -8px -2px; padding: 0 2px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.acc,
+    cbChatBtn: 'position: relative; align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: -12px -10px -12px 0; padding: 0 8px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; color: ' + p.muted,
     newTag: A ? tag(p.coach, p.onCoach) : tag(p.text, p.bg),
     nowTag: tag(p.acc, p.onAcc),
     mutedTag: tag(A ? p.s2 : 'transparent', p.muted) + (A ? '' : '; box-shadow: inset 0 0 0 1px ' + p.idle),
@@ -155,10 +155,13 @@ const QUESTIONS = [
   { q: 'Muskelkater?', opts: ['Keiner', 'Leicht', 'Deutlich'] }
 ];
 const DEMO = { '1': [], '2': ['Gut'], '3': ['Gut', 'Leicht'], 'Fertig': ['Gut', 'Leicht', '78,6 kg'] };
+// In the phone app the answers go to the app's store (window.__fit); the canvas only shows the steps.
+const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { answers: (DEMO[props && props.schritt] || []).slice(), weight: 78.4 };
+    const W = FIT() ? FIT().gewicht() : [];
+    this.state = { answers: (DEMO[props && props.schritt] || []).slice(), weight: W.length ? W[W.length - 1].kg : 78.4 };
   }
   renderVals() { return caseFix(this.vals(), this.props.titel); }
   vals() {
@@ -170,7 +173,12 @@ class Component extends DCLogic {
     const vals = []; for (let k = 700; k <= 900; k++) vals.push(k / 10);
     const cur = Math.round(s.weight * 10) / 10;
     const idx = Math.max(0, vals.indexOf(cur));
-    const answer = (v) => this.setState({ answers: s.answers.concat([v]) });
+    const answer = (v, kg) => {
+      const a = s.answers.concat([v]);
+      this.setState({ answers: a });
+      const F = FIT();
+      if (F && a.length === 3) F.checkin({ gefuehl: a[0] === '–' ? null : a[0], muskelkater: a[1] === '–' ? null : a[1], kg: kg || null });
+    };
     const q = QUESTIONS[Math.min(step, QUESTIONS.length - 1)];
     const shown = s.answers.filter((a) => a !== '–');
     return {
@@ -193,7 +201,7 @@ class Component extends DCLogic {
       skip: () => answer('–'),
       skipBtn: t.ghost + '; width: 100%; height: 56px; color: ' + p.muted,
       skipGhost: t.ghost + '; height: 56px; color: ' + p.muted,
-      saveWeight: () => answer(fmt(cur.toFixed(1)) + ' kg'),
+      saveWeight: () => answer(fmt(cur.toFixed(1)) + ' kg', cur),
       wheel: {
         ref: (el) => { if (el && !el.__dcInit) { el.__dcInit = true; const y0 = idx * IH; requestAnimationFrame(() => { el.scrollTop = y0; }); } },
         onScroll: (e) => { const i = Math.min(vals.length - 1, Math.max(0, Math.round(e.currentTarget.scrollTop / IH))); if (vals[i] !== cur) this.setState({ weight: vals[i] }); },

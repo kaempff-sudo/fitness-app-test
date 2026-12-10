@@ -216,6 +216,9 @@ class Component extends DCLogic {
       goalText: P ? P.ziel : 'Muskelaufbau',
       durText: 'ca. ' + (P ? P.dauer : 60) + ' min',
       exclCount: String(P ? P.ausgeschlossen.length : 2),
+      hasSync: !!(F && F.syncStatus && F.syncStatus()),
+      syncText: F && F.syncStatus ? F.syncStatus() || '' : '',
+      syncNow: (e) => { if (e) e.preventDefault(); if (F && F.abgleichen) F.abgleichen().then(() => this.setState({ t: Date.now() })); },
       exportInfo: s.msg && s.msg.k === 'e' ? s.msg.t : 'Datei',
       importInfo: s.msg && s.msg.k === 'i' ? s.msg.t : 'Datei',
       exportData: (e) => {
@@ -346,6 +349,13 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
         `)}
       </div>
     </div>
+    ${v.hasSync ? html`
+      <a href="#" onClick=${v.syncNow} style=${v.linkRow}>
+        <span style=${v.rowLabel}>Server</span>
+        <span style=${v.rowVal}>${v.syncText}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+      </a>
+    ` : null}
     <a href="#" onClick=${v.exportData} style=${v.linkRow}>
       <span style=${v.rowLabel}>Daten sichern</span>
       <span style=${v.rowVal}>${v.exportInfo}</span>

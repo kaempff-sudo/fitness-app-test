@@ -16,7 +16,7 @@ const kgText = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
 const frisch = () => ({
   v: V, seit: heuteKey(),
   profil: { groesse: 1.82, geburt: '1992-03', ziel: 'Muskelaufbau', tage: ['Di', 'Mi', 'Fr', 'So'], dauer: 60, verschieben: true, ausgeschlossen: [] },
-  gewicht: [], einheiten: [], laufend: null
+  gewicht: [], einheiten: [], laufend: null, fragen: [], checkins: []
 });
 
 let D = laden();
@@ -28,8 +28,11 @@ function laden() {
   } catch (e) { /* kaputte Daten: neu anfangen */ }
   return frisch();
 }
-function speichern() {
+// wer wissen will, dass sich die Daten geändert haben (der Abgleich mit dem Server)
+const horcher = [];
+function speichern(art) {
   try { localStorage.setItem(KEY, JSON.stringify(D)); localStorage.setItem('fitGespeichert', String(Date.now())); } catch (e) { /* Speicher voll oder aus */ }
+  horcher.forEach((f) => { try { f(art || 'daten'); } catch (e) { /* egal */ } });
 }
 const neu = () => { if (window.__redraw) window.__redraw(); };
 
@@ -53,7 +56,7 @@ function planSetzen(plan) {
   Object.values(plan.tage).forEach((t) => (t.uebungen || []).forEach((x) => { if (!UEBUNGEN[x.id]) throw new Error('Unbekannte Übung: ' + x.id); }));
   archivieren();
   D.coach = Object.assign({ texte: {} }, plan);
-  speichern();
+  speichern('plan');
   neu();
 }
 // Testplan von Claude, bis Muse übernimmt: zwei Einheiten im Wechsel an den Wunsch-Tagen, vier Wochen voraus
@@ -73,7 +76,7 @@ function planPruefen() {
   geprueft = heuteKey();
   archivieren();
   if (!D.coach || D.coach.von === 'Testplan') { const tp = testplan(); if (!D.coach || JSON.stringify(D.coach.tage) !== JSON.stringify(tp.tage)) D.coach = tp; }
-  speichern();
+  speichern('plan');
 }
 
 // das letzte erledigte Training einer Übung (für „Neu“ und Rekorde)
@@ -352,11 +355,33 @@ const api = {
     if (!x || x.v !== V || !Array.isArray(x.einheiten)) throw new Error('Keine Trainingsdaten');
     delete x.app; delete x.exportiert;
     D = Object.assign(frisch(), x, { profil: Object.assign(frisch().profil, x.profil) });
-    speichern();
+    planPruefen();
+    speichern('ersetzen');
     neu();
     return D.einheiten.length;
   },
-  allesLoeschen: () => { D = frisch(); speichern(); neu(); },
+  allesLoeschen: () => { D = frisch(); planPruefen(); speichern('ersetzen'); neu(); },
+  // Stand vom Server übernehmen (neues Gerät, Wiederherstellen); der Plan bleibt der vom Server
+  vomServer: (x) => {
+    if (!x || !Array.isArray(x.einheiten)) return;
+    const plan = D.coach;
+    D = Object.assign(frisch(), x, { v: V, profil: Object.assign(frisch().profil, x.profil), coach: plan, laufend: x.laufend || D.laufend || null });
+    planPruefen();
+    speichern('server');
+    neu();
+  },
+  beiAenderung: (f) => horcher.push(f),
+  // ---------- Check-in und Fragen an den Coach ----------
+  checkin: (a) => {
+    const k = heuteKey();
+    D.checkins = (D.checkins || []).filter((c) => c.d !== k).concat([Object.assign({ d: k, zeit: new Date().toISOString() }, a)]);
+    if (a.kg) D.gewicht = D.gewicht.filter((x) => x.d !== k).concat([{ d: k, kg: a.kg }]).sort((x, y) => (x.d < y.d ? -1 : 1));
+    speichern();
+    neu();
+  },
+  checkinHeute: () => (D.checkins || []).some((c) => c.d === heuteKey()),
+  frage: (text) => { D.fragen = (D.fragen || []).concat([{ zeit: new Date().toISOString(), text }]); speichern(); neu(); },
+  fragen: () => D.fragen || [],
   key, day, plus, WD, WDL, MON, dauerMin, istTag, einheitAm
 };
 
