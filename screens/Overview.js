@@ -370,7 +370,7 @@ class Component extends DCLogic {
       ringDash: (C2 * READY / 100).toFixed(1) + ' ' + C2.toFixed(1),
       readyPct: String(READY),
       mapImg: this.props.karte === 'Anatomisch', mapSvg: this.props.karte !== 'Anatomisch',
-      bodyGrid: 'display: grid; grid-template-columns: ' + (this.props.karte !== 'Anatomisch' ? '168px' : '130px') + ' minmax(0, 1fr); gap: 22px; align-items: center',
+      bodyGrid: 'display: grid; grid-template-columns: minmax(0, 1fr) ' + (this.props.karte !== 'Anatomisch' ? '168px' : '130px') + '; gap: 22px; align-items: center',
       bodyF: bodyPaths(false), bodyB: bodyPaths(true),
       figCol: 'display: flex; flex-direction: column; align-items: center; gap: 6px',
       figCap: 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ' + p.muted,
@@ -499,6 +499,26 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
     <div style=${v.section}>
       <span style=${v.t.label}>Körper</span>
       <div style=${v.bodyGrid}>
+        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+          <div style=${v.ringRow}>
+            <div style="position: relative; width: 72px; height: 72px; flex-shrink: 0">
+              <svg width="72" height="72" viewBox="0 0 76 76" role="img" aria-label=${v.ringAria}>
+                <circle cx="38" cy="38" r="33" fill="none" stroke=${v.ringBg} stroke-width="7"></circle>
+                <circle cx="38" cy="38" r="33" fill="none" stroke=${v.ringColor} stroke-width="7" stroke-dasharray=${v.ringDash} transform="rotate(-90 38 38)"></circle>
+              </svg>
+              <span style=${v.ringNum}>${v.readyPct}<span style=${v.ringUnit}>%</span></span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+              <span style=${v.t.label}>Bereitschaft</span>
+              <span style=${v.readyWord}>${v.readyText}</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            ${(v.legend || []).map((lg) => html`
+              <span style=${v.legendItem}><span style=${lg.dot}></span>${lg.title}</span>
+            `)}
+          </div>
+        </div>
         ${v.mapImg ? html`
           <img src="assets/muscles.webp" alt="Muskelkarte: Oberschenkel und Gesäß erholen sich, Oberkörper bereit" style="width: 130px; height: 151px; display: block" />
         ` : null}
@@ -526,26 +546,6 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
             </div>
           </div>
         ` : null}
-        <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
-          <div style=${v.ringRow}>
-            <div style="position: relative; width: 72px; height: 72px; flex-shrink: 0">
-              <svg width="72" height="72" viewBox="0 0 76 76" role="img" aria-label=${v.ringAria}>
-                <circle cx="38" cy="38" r="33" fill="none" stroke=${v.ringBg} stroke-width="7"></circle>
-                <circle cx="38" cy="38" r="33" fill="none" stroke=${v.ringColor} stroke-width="7" stroke-dasharray=${v.ringDash} transform="rotate(-90 38 38)"></circle>
-              </svg>
-              <span style=${v.ringNum}>${v.readyPct}<span style=${v.ringUnit}>%</span></span>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
-              <span style=${v.t.label}>Bereitschaft</span>
-              <span style=${v.readyWord}>${v.readyText}</span>
-            </div>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 6px">
-            ${(v.legend || []).map((lg) => html`
-              <span style=${v.legendItem}><span style=${lg.dot}></span>${lg.title}</span>
-            `)}
-          </div>
-        </div>
       </div>
     </div>
 
