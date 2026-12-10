@@ -106,7 +106,7 @@ export const UEBUNGEN = {
     info: 'Du führst die Griffe in einem weiten Bogen vor der Brust zusammen. Die Arme bleiben leicht gebeugt, wie beim Umarmen.',
     name: 'Kabel-Crossover', kurz: 'Crossover', geraet: 'Kabelzug', icon: 'cable2', linie: 'Brust · Schulter vorn',
     haupt: 'Großer Brustmuskel', neben: 'Vordere Schulter', gruppen: { ch: 'h', sh: 'n' }, jeSeite: true,
-    phasen: ['Start', 'Zusammenführen · ausatmen', 'Halten', 'Zurück · einatmen'],
+    phasen: ['Start', 'Schließen · ausatmen', 'Halten', 'Zurück · einatmen'],
     aria: 'Kabel-Crossover: die Griffe werden vor der Brust zusammengeführt, Brust rot markiert',
     schritt: 2.5,
     howto: [
@@ -157,6 +157,62 @@ export const UEBUNGEN = {
       ['Halten.', 'Kurz den Trizeps anspannen. Die Ellbogen bleiben still.'],
       ['Zurück.', 'Einatmen und in 2 bis 3 Sekunden zurück, bis die Unterarme etwa waagerecht sind.']
     ]
+  },
+  pecdeck: {
+    info: 'Du führst die Griffe im Sitzen in einem weiten Bogen vor der Brust zusammen. Die Maschine gibt die Bahn vor, die Brust macht die Arbeit.',
+    name: 'Butterfly an der Maschine', kurz: 'Butterfly', geraet: 'Butterfly-Maschine', icon: 'press', linie: 'Brust · Schulter vorn',
+    haupt: 'Großer Brustmuskel', neben: 'Vordere Schulter', gruppen: { ch: 'h', sh: 'n' },
+    phasen: ['Start', 'Schließen · ausatmen', 'Halten', 'Zurück · einatmen'],
+    aria: 'Butterfly: die Griffe werden vor der Brust zusammengeführt, Brust rot markiert',
+    schritt: 2.5,
+    howto: [
+      ['Einstellen.', 'Sitz so einstellen, dass die Griffe auf Schulterhöhe sind. Rücken an das Polster, die Ellbogen leicht gebeugt.'],
+      ['Schließen.', 'Ausatmen und die Griffe in einem weiten Bogen nach vorn führen, bis sie sich fast berühren. Die Arme bleiben leicht gebeugt.'],
+      ['Halten.', 'Kurz die Brust anspannen. Die Schultern bleiben unten, der Rücken am Polster.'],
+      ['Zurück.', 'Einatmen und in 2 bis 3 Sekunden zurück, bis du eine leichte Dehnung in der Brust spürst. Nicht weiter.']
+    ]
+  },
+  revfly: {
+    info: 'Du sitzt umgekehrt an der Butterfly-Maschine, die Brust am Polster, und öffnest die Arme nach hinten. Das trainiert die hintere Schulter.',
+    name: 'Reverse Butterfly an der Maschine', kurz: 'Reverse Butterfly', geraet: 'Butterfly-Maschine', icon: 'row', linie: 'Hintere Schulter · Rücken Mitte',
+    haupt: 'Hintere Schulter', neben: 'Mittlerer Rücken', gruppen: { sh: 'h', ub: 'n', tr: 'n' },
+    phasen: ['Start', 'Öffnen · ausatmen', 'Halten', 'Zurück · einatmen'],
+    aria: 'Reverse Butterfly: die Arme öffnen sich nach hinten, hintere Schulter rot markiert',
+    schritt: 2.5,
+    howto: [
+      ['Einstellen.', 'Mit der Brust zum Polster setzen. Sitz so einstellen, dass die Arme waagerecht nach vorn zeigen. Griffe mit den Handflächen zueinander fassen.'],
+      ['Öffnen.', 'Ausatmen und die Arme in einem weiten Bogen nach hinten führen. Die Ellbogen bleiben leicht gebeugt, die hintere Schulter führt.'],
+      ['Halten.', 'Erst am Ende die Schulterblätter kurz zusammenziehen. Die Brust bleibt am Polster.'],
+      ['Zurück.', 'Einatmen und die Arme in 2 bis 3 Sekunden langsam nach vorn zurückführen.']
+    ]
+  },
+  mpress: {
+    info: 'Du drückst die Griffe im Sitzen über den Kopf. Die Maschine führt die Bahn, du musst nichts ausbalancieren.',
+    name: 'Schulterpresse an der Maschine', kurz: 'Schulterpresse', geraet: 'Schulterpresse', icon: 'shoulder', linie: 'Schulter vorn · Trizeps',
+    haupt: 'Vorderer Schultermuskel', neben: 'Seitliche Schulter, Trizeps', gruppen: { sh: 'h', tri: 'n' },
+    phasen: ['Start', 'Drücken · ausatmen', 'Halten', 'Senken · einatmen'],
+    aria: 'Schulterpresse: die Griffe werden über den Kopf gedrückt, Schulter rot markiert',
+    schritt: 2.5,
+    howto: [
+      ['Einstellen.', 'Sitz so einstellen, dass die Griffe auf Schulterhöhe sind. Rücken flach an das Polster, Füße fest am Boden.'],
+      ['Drücken.', 'Ausatmen und die Griffe nach oben und leicht nach vorn drücken, bis die Arme lang sind. Die Ellbogen nicht durchdrücken.'],
+      ['Halten.', 'Oben kurz halten. Kein Hohlkreuz, der Rücken bleibt am Polster.'],
+      ['Senken.', 'Einatmen und die Griffe in 2 bis 3 Sekunden zurück auf Schulterhöhe senken.']
+    ]
+  },
+  mrow: {
+    info: 'Du ziehst die Griffe im Sitzen nach hinten, die Brust bleibt am Polster. So arbeitet nur der Rücken, der untere Rücken wird geschont.',
+    name: 'Rudern an der Maschine', kurz: 'Rudern Maschine', geraet: 'Rudermaschine', icon: 'row', linie: 'Rücken · hintere Schulter',
+    haupt: 'Breiter Rückenmuskel, mittlerer Rücken', neben: 'Bizeps, hintere Schulter', gruppen: { la: 'h', ub: 'h', bi: 'n', sh: 'n' },
+    phasen: ['Start', 'Ziehen · ausatmen', 'Halten', 'Zurück · einatmen'],
+    aria: 'Rudern an der Maschine: die Griffe werden zur unteren Brust gezogen, Rücken rot markiert',
+    schritt: 2.5,
+    howto: [
+      ['Einstellen.', 'Sitz und Brustpolster so einstellen, dass die Griffe auf Höhe der unteren Brust sind und du sie mit langen Armen erreichst.'],
+      ['Ziehen.', 'Ausatmen und die Griffe zur unteren Brust ziehen. Die Ellbogen bleiben nah am Körper, die Brust am Polster.'],
+      ['Halten.', 'Kurz die Schulterblätter zusammendrücken. Nicht mit dem Oberkörper nach hinten lehnen.'],
+      ['Zurück.', 'Einatmen und die Arme in 2 bis 3 Sekunden nach vorn strecken, bis sie lang sind.']
+    ]
   }
 };
 Object.keys(UEBUNGEN).forEach((id) => { UEBUNGEN[id].id = id; UEBUNGEN[id].sprites = sp(id); });
@@ -164,21 +220,21 @@ Object.keys(UEBUNGEN).forEach((id) => { UEBUNGEN[id].id = id; UEBUNGEN[id].sprit
 export const AUFWAERMEN = { name: 'Aufwärmen', kurz: 'Aufwärmen', linie: 'Laufband oder Crosstrainer 5 min + Mobilität', icon: 'warm', geraet: 'Cardio' };
 
 // Testplan von Claude, bis Muse das Coaching übernimmt. Gleiches Format wie ein Coach-Tag.
-// Schwerpunkt Oberkörper (Arme, Rücken, Bauch), Einsteiger-Gewichte als Startwerte zum Ausprobieren.
+// Schwerpunkt Oberkörper (Arme, Rücken, Bauch), möglichst Maschinen, Einsteiger-Gewichte als Startwerte zum Ausprobieren.
 const TEST_TEXT = 'Testplan von Claude, bis dein Coach übernimmt. Die Gewichte sind nur Startwerte: Nimm, was sich bei der letzten Wiederholung schwer, aber sauber anfühlt, und trag ein, was du wirklich geschafft hast.';
 export const TESTPLAN = [
   { titel: 'Rücken · Bizeps · Bauch', dauer: 45, text: TEST_TEXT, ex: [
     { id: 'lat', saetze: 3, wdh: 12, kg: 35, pause: 90, hinweis: 'Zieh mit dem Rücken, nicht mit den Armen. Stell dir vor, deine Ellbogen ziehen die Stange nach unten.' },
-    { id: 'row', saetze: 3, wdh: 12, kg: 30, pause: 90, hinweis: 'Brust raus, Schultern nach hinten. Der Oberkörper bleibt still, nur die Arme bewegen sich.' },
-    { id: 'facepull', saetze: 3, wdh: 15, kg: 15, pause: 60, hinweis: 'Leichtes Gewicht, langsame Bewegung. Die Hände enden neben den Ohren.' },
+    { id: 'mrow', saetze: 3, wdh: 12, kg: 30, pause: 90, hinweis: 'Die Brust bleibt am Polster. Zieh die Ellbogen nach hinten, nicht die Hände.' },
+    { id: 'revfly', saetze: 3, wdh: 15, kg: 15, pause: 60, hinweis: 'Leichtes Gewicht, langsame Bewegung. Die Schulterblätter erst am Ende zusammen.' },
     { id: 'curl', saetze: 3, wdh: 12, kg: 6, pause: 60, hinweis: 'Die Ellbogen bleiben an der Seite. Kein Schwung aus dem Rücken.' },
     { id: 'crunch', saetze: 3, wdh: 15, kg: 20, pause: 60, hinweis: 'Rund machen, nicht nach vorn ziehen. Ausatmen, wenn du dich zusammenrollst.' }
   ] },
   { titel: 'Brust · Schultern · Trizeps', dauer: 50, text: TEST_TEXT, ex: [
     { id: 'chest', saetze: 3, wdh: 12, kg: 30, pause: 90, hinweis: 'Erst den Sitz einstellen: Griffe auf Höhe der mittleren Brust.' },
-    { id: 'press', saetze: 3, wdh: 10, kg: 8, pause: 90, hinweis: 'Die Lehne steil stellen. Unten sind die Hände etwa auf Ohrhöhe.' },
+    { id: 'mpress', saetze: 3, wdh: 12, kg: 20, pause: 90, hinweis: 'Erst den Sitz einstellen: Griffe auf Schulterhöhe.' },
     { id: 'lateral', saetze: 3, wdh: 15, kg: 4, pause: 60, hinweis: 'Sehr leicht anfangen. Die Arme nur bis Schulterhöhe, die Schultern bleiben unten.' },
-    { id: 'fly', saetze: 3, wdh: 12, kg: 7.5, pause: 60, hinweis: 'Die Arme bleiben leicht gebeugt. Die Hände treffen sich vor der Brust.' },
+    { id: 'pecdeck', saetze: 3, wdh: 12, kg: 25, pause: 60, hinweis: 'Die Arme bleiben leicht gebeugt. Zurück nur bis zu einer leichten Dehnung.' },
     { id: 'pushdown', saetze: 3, wdh: 12, kg: 15, pause: 60, hinweis: 'Die Ellbogen kleben an der Seite. Nur die Unterarme bewegen sich.' },
     { id: 'crunch', saetze: 3, wdh: 15, kg: 20, pause: 60, hinweis: '' }
   ] }
