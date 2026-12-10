@@ -42,6 +42,22 @@
 </head>
 <body>
 <div id="app"></div>
+<script>
+  // Glue the app to the physical screen edges: as a Home Screen app, take the height straight from the screen
+  // (iOS 26+ reports the page one status bar height too short, which left an empty band at the bottom).
+  (function () {
+    var standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    if (!standalone) return;
+    function fit() {
+      var land = innerWidth > innerHeight;
+      var h = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+      document.body.style.height = Math.max(h, innerHeight) + 'px';
+    }
+    fit();
+    addEventListener('resize', fit);
+    addEventListener('orientationchange', function () { setTimeout(fit, 300); });
+  })();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
