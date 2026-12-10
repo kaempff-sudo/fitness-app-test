@@ -18,8 +18,8 @@ function makeTheme(v, round, accent) {
     key, p, A, C, M, up, icons: A, sq: C || M,
     root: 'width: 100%; height: 100%; background: ' + p.bg + '; color: ' + p.text + '; font-family: ' + p.font + '; display: flex; flex-direction: column; overflow: hidden; position: relative',
     scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-bottom: 170px',
-    header: 'padding: calc(env(safe-area-inset-top, 20px) + 10px) 20px 18px' + (C ? '; border-bottom: 1px solid ' + p.line : ''),
-    topbar: 'display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; padding-top: calc(env(safe-area-inset-top, 20px) + 2px); min-height: calc(env(safe-area-inset-top, 20px) + 58px); box-sizing: border-box' + (A ? '' : '; border-bottom: 1px solid ' + p.line),
+    header: 'padding: calc(env(safe-area-inset-top, 20px) + 22px) 20px 18px' + (C ? '; border-bottom: 1px solid ' + p.line : ''),
+    topbar: 'display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; padding-top: calc(env(safe-area-inset-top, 20px) + 8px); min-height: calc(env(safe-area-inset-top, 20px) + 64px); box-sizing: border-box' + (A ? '' : '; border-bottom: 1px solid ' + p.line),
     label: A ? 'font-size: 13px; font-weight: 600; color: ' + p.muted : C ? 'font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: ' + p.muted : 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: ' + p.muted,
     h1: A ? 'margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1' : M ? 'margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.0; text-transform: uppercase' : C ? 'margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.1; text-transform: uppercase' : 'margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.02',
     h2: A ? 'margin: 0; font-size: 18px; font-weight: 800' : C ? 'margin: 0; font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.02em' : 'margin: 0; font-size: 18px; font-weight: 600',
@@ -303,7 +303,7 @@ class Component extends DCLogic {
         else if (y < last && this.state.navHidden) this.setState({ navHidden: false });
       },
       scroll: 'flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; padding-bottom: ' + (run ? 150 : start ? 160 : 100) + 'px',
-      head: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: calc(env(safe-area-inset-top, 20px) + 10px) 20px 14px',
+      head: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: calc(env(safe-area-inset-top, 20px) + 22px) 20px 14px',
       greetStyle: 'margin: 0; font-size: 30px; font-weight: 800; line-height: 1.05; text-transform: uppercase; letter-spacing: -0.005em',
       gearBtn: 'width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #6E6E6E; text-decoration: none',
       sync: {

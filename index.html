@@ -17,6 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #0F0F0F; color: #F2F2F2; }
+  html { overflow: hidden; overscroll-behavior: none; }
   body {
     position: fixed; inset: 0; overflow: hidden;
     overscroll-behavior: none;
@@ -25,11 +26,17 @@
     touch-action: manipulation;
     font-family: 'Inter Tight', system-ui, sans-serif;
   }
+  /* Home Screen app on iOS 26+: 100% and dvh end one status bar height above the bottom edge,
+     vh and lvh cover the whole screen. Without this the app stops short and leaves an empty band at the bottom. */
+  @media (display-mode: standalone) {
+    body { bottom: auto; height: 100vh; height: 100lvh; }
+  }
   #app { position: absolute; inset: 0; overflow: hidden; }
   #app > div { max-width: 100vw; }
   #app * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
   #app input, #app textarea { -webkit-user-select: text; user-select: text; font-size: 16px !important; }
-  #app [style*="overflow-y: auto"] { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  /* the page stays put: no rubber band when pulling down at the top or up at the end */
+  #app [style*="overflow-y: auto"] { overscroll-behavior-y: none; -webkit-overflow-scrolling: touch; }
   a { -webkit-touch-callout: none; }
 </style>
 </head>
