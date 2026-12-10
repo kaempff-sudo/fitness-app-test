@@ -1,6 +1,6 @@
 // Alle Daten der App, gespeichert auf diesem Gerät (localStorage "fitDaten").
 // Die Bildschirme lesen über window.__fit; im Design-Canvas fehlt es, dort zeigen sie Beispieldaten.
-import { UEBUNGEN, EINHEITEN, AUFWAERMEN } from './data/uebungen.js';
+import { UEBUNGEN, TESTPLAN, AUFWAERMEN } from './data/uebungen.js';
 
 const KEY = 'fitDaten', V = 1;
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -12,7 +12,6 @@ const day = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date
 const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const heuteKey = () => key(new Date());
 const kgText = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
-const runde = (x) => Math.round(x * 4) / 4;
 
 const frisch = () => ({
   v: V, seit: heuteKey(),
@@ -21,6 +20,7 @@ const frisch = () => ({
 });
 
 let D = laden();
+let geprueft = '';
 function laden() {
   try {
     const x = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -33,13 +33,50 @@ function speichern() {
 }
 const neu = () => { if (window.__redraw) window.__redraw(); };
 
-// ---------- Plan ----------
-const istTag = (d) => D.profil.tage.includes(WD[d.getDay()]);
+// ---------- Coach-Plan ----------
+// Der Coach (Muse) entscheidet alles: an welchen Tagen trainiert wird, welche Übungen in welcher Reihenfolge,
+// Sätze, Wiederholungen, Gewicht, Pause, Hinweise und die Coach-Texte. Die App rechnet daran nichts selbst aus.
+// Format (D.coach): { von, stand, texte: { uebersicht, ruhetag, erledigt },
+//   tage: { 'JJJJ-MM-TT': { titel, dauer, text, uebungen: [{ id, saetze, wdh, kg, pause, hinweis }] } } }
+// Vergangene Tage wandern nach D.plaene, damit Kalender und Konstanz wissen, was geplant war.
+const coachPlan = () => D.coach || { tage: {}, texte: {} };
+const tagPlan = (k) => coachPlan().tage[k] || (D.plaene && D.plaene[k]) || null;
+const istTag = (d) => !!tagPlan(key(d));
 const einheitAm = (k) => D.einheiten.find((e) => e.d === k);
-const typ = (n) => EINHEITEN[n % EINHEITEN.length];
-const uebungenVon = (t) => t.ex.filter((id) => UEBUNGEN[id] && !D.profil.ausgeschlossen.includes(id));
+function archivieren() {
+  const k0 = heuteKey(), t = coachPlan().tage;
+  D.plaene = D.plaene || {};
+  Object.keys(t).forEach((k) => { if (k < k0) { D.plaene[k] = t[k]; delete t[k]; } });
+}
+function planSetzen(plan) {
+  if (!plan || typeof plan.tage !== 'object') throw new Error('Kein Plan');
+  Object.values(plan.tage).forEach((t) => (t.uebungen || []).forEach((x) => { if (!UEBUNGEN[x.id]) throw new Error('Unbekannte Übung: ' + x.id); }));
+  archivieren();
+  D.coach = Object.assign({ texte: {} }, plan);
+  speichern();
+  neu();
+}
+// Testplan von Claude, bis Muse übernimmt: zwei Einheiten im Wechsel an den Wunsch-Tagen, vier Wochen voraus
+function testplan() {
+  const t0 = day(heuteKey()), tage = {}, ep = new Date(2026, 11, 1);
+  for (let i = 0; i < 28; i++) {
+    const d = plus(t0, i);
+    if (!D.profil.tage.includes(WD[d.getDay()])) continue;
+    let n = 0;
+    for (let x = new Date(ep); x < d; x = plus(x, 1)) if (D.profil.tage.includes(WD[x.getDay()])) n++;
+    const e = TESTPLAN[n % TESTPLAN.length];
+    tage[key(d)] = { titel: e.titel, dauer: e.dauer, text: e.text, uebungen: e.ex.map((x) => Object.assign({}, x)) };
+  }
+  return { von: 'Testplan', stand: new Date().toISOString(), texte: { uebersicht: 'Testplan von Claude, bis Muse das Coaching übernimmt.', ruhetag: 'Heute ist kein Training geplant.' }, tage };
+}
+function planPruefen() {
+  geprueft = heuteKey();
+  archivieren();
+  if (!D.coach || D.coach.von === 'Testplan') { const tp = testplan(); if (!D.coach || JSON.stringify(D.coach.tage) !== JSON.stringify(tp.tage)) D.coach = tp; }
+  speichern();
+}
 
-// das letzte erledigte Training einer Übung
+// das letzte erledigte Training einer Übung (für „Neu“ und Rekorde)
 function zuletzt(id) {
   for (let i = D.einheiten.length - 1; i >= 0; i--) {
     const x = (D.einheiten[i].ex || []).find((e) => e.id === id && e.saetze && e.saetze.length);
@@ -47,48 +84,17 @@ function zuletzt(id) {
   }
   return null;
 }
-const meistesKg = (saetze) => {
-  const c = {};
-  saetze.forEach((s) => { c[s.kg] = (c[s.kg] || 0) + 1; });
-  return Number(Object.keys(c).sort((a, b) => c[b] - c[a] || b - a)[0]);
-};
 
-// Ziel für heute: aus dem letzten Mal und deiner Bewertung (einfache Regeln, bis der Coach kommt)
-function ziel(id) {
-  const u = UEBUNGEN[id], l = zuletzt(id);
-  if (!l) return Object.assign({}, u.start, { grund: 'neu' });
-  const z = l.x.ziel || u.start, s = l.x.saetze;
-  const r = { saetze: z.saetze, wdh: z.wdh, kg: meistesKg(s), pause: l.x.pause || z.pause || u.start.pause, grund: 'gleich' };
-  const alle = s.length >= z.saetze && s.every((x) => x.wdh >= z.wdh);
-  if (alle && l.x.e === 'Locker') { r.kg = runde(r.kg + u.schritt); r.grund = 'mehr'; }
-  else if (alle && l.x.e !== 'Am Limit') {
-    if (z.wdh < u.wdhMax) { r.wdh = z.wdh + 1; r.grund = 'wdh'; } else { r.kg = runde(r.kg + u.schritt); r.wdh = u.start.wdh; r.grund = 'mehr'; }
-  }
-  if (l.x.r === 'Kürzer') { r.pause = Math.max(30, r.pause - 15); r.pauseGrund = 'kürzer'; }
-  if (l.x.r === 'Länger') { r.pause = Math.min(180, r.pause + 15); r.pauseGrund = 'länger'; }
-  return r;
-}
-function zielText(id, z) {
-  const u = UEBUNGEN[id];
-  let t = z.grund === 'neu' ? 'Neu im Plan. Das Startgewicht ist geschätzt. Passe es nach dem ersten Satz unter „Anpassen“ an, die App merkt es sich.'
-    : z.grund === 'mehr' ? 'Letztes Mal alle Sätze locker geschafft, deshalb heute ' + kgText(u.schritt) + ' kg mehr.'
-    : z.grund === 'wdh' ? 'Letztes Mal alle Sätze geschafft, deshalb heute eine Wiederholung mehr.'
-    : 'Gleiches Gewicht wie letztes Mal. Ziel: alle Sätze sauber schaffen.';
-  if (z.pauseGrund) t += ' Die Pause ist ' + z.pauseGrund + ', wie gewünscht.';
-  return t;
-}
-
-// heute: Training, Ruhetag, von gestern verschoben oder erledigt
+// heute: Training, Ruhetag oder erledigt
 function heute() {
+  if (geprueft !== heuteKey()) planPruefen();
   aufraeumen();
-  const k = heuteKey(), d = day(k);
+  const k = heuteKey();
   const fertig = einheitAm(k);
   if (fertig) return { st: 'erledigt', einheit: fertig, titel: fertig.titel };
-  if (D.laufend && D.laufend.d === k) return { st: 'laeuft', titel: D.laufend.titel, typ: EINHEITEN.find((t) => t.typ === D.laufend.typ) || typ(0) };
-  const t = typ(D.einheiten.length);
-  if (istTag(d)) return { st: 'training', typ: t, titel: t.titel };
-  const g = plus(d, -1), gk = key(g);
-  if (D.profil.verschieben && istTag(g) && !einheitAm(gk) && gk >= D.seit) return { st: 'verschoben', von: gk, typ: t, titel: t.titel };
+  if (D.laufend && D.laufend.d === k) return { st: 'laeuft', titel: D.laufend.titel };
+  const tp = tagPlan(k);
+  if (tp) return { st: 'training', titel: tp.titel, tag: tp };
   return { st: 'ruhetag' };
 }
 // ein vergessenes Training vom Vortag wird abgeschlossen (mit dem, was geloggt ist) oder verworfen
@@ -96,16 +102,15 @@ function aufraeumen() {
   const L = D.laufend;
   if (!L || L.d === heuteKey()) return;
   const ex = L.order.map((id) => Object.assign({ id }, L.ex[id])).filter((x) => x.saetze && x.saetze.length);
-  if (ex.length) D.einheiten.push({ d: L.d, typ: L.typ, titel: L.titel, start: L.start, ende: L.letzte || L.start, ex: ex.map(saeubern) });
+  if (ex.length) D.einheiten.push({ d: L.d, titel: L.titel, start: L.start, ende: L.letzte || L.start, ex: ex.map(saeubern) });
   D.laufend = null;
   speichern();
 }
-const saeubern = (x) => ({ id: x.id, ziel: x.ziel, pause: x.ziel && x.ziel.pause, saetze: x.saetze, e: x.e || null, r: x.r || null, notiz: x.notiz || '' });
+const saeubern = (x) => ({ id: x.id, ziel: x.ziel, saetze: x.saetze, e: x.e || null, r: x.r || null, notiz: x.notiz || '' });
 
 function naechstes() {
   const t0 = day(heuteKey());
-  let n = D.einheiten.length + (['training', 'verschoben', 'laeuft'].includes(heute().st) ? 1 : 0);
-  for (let i = 1; i <= 14; i++) { const d = plus(t0, i); if (istTag(d)) return { d, titel: typ(n).titel, tage: i }; }
+  for (let i = 1; i <= 60; i++) { const d = plus(t0, i), tp = tagPlan(key(d)); if (tp) return { d, titel: tp.titel, tage: i }; }
   return null;
 }
 const dauerMin = (e) => Math.max(1, Math.round(((e.ende || e.start) - e.start) / 60000));
@@ -114,21 +119,20 @@ const nameTag = (d, off) => off === 0 ? 'Heute' : off === -1 ? 'Gestern' : off =
 // Kalenderleiste: 14 Tage zurück bis 14 Tage voraus
 function kalender() {
   const t0 = day(heuteKey()), h = heute(), out = [];
-  let n = D.einheiten.length + (['training', 'verschoben', 'laeuft'].includes(h.st) ? 1 : 0);
   for (let off = -14; off <= 14; off++) {
-    const d = plus(t0, off), k = key(d);
+    const d = plus(t0, off), k = key(d), tp = tagPlan(k);
     const b = { day: WD[d.getDay()], date: String(d.getDate()), long: nameTag(d, off) };
     let x;
     if (off < 0) {
       const e = einheitAm(k);
       if (e) x = { title: e.titel, note: dauerMin(e) + ' min', st: 'done' };
-      else if (istTag(d) && k >= D.seit) x = h.st === 'verschoben' && h.von === k ? { title: h.titel, note: 'Ausgefallen, auf heute verschoben', st: 'moved' } : { title: 'Training', note: 'Ausgefallen', st: 'missed' };
+      else if (tp && k >= D.seit) x = { title: tp.titel, note: 'Ausgefallen', st: 'missed' };
       else x = { title: 'Pause', st: 'rest' };
     } else if (off === 0) {
       if (h.st === 'erledigt') x = { title: h.titel, note: 'Erledigt · ' + dauerMin(h.einheit) + ' min', st: 'done' };
       else if (h.st === 'ruhetag') { const nx = naechstes(); x = { title: 'Ruhetag', note: nx ? (nx.tage === 1 ? 'Morgen: ' : WDL[nx.d.getDay()] + ': ') + nx.titel : '', st: 'rest' }; }
-      else x = { title: h.titel, note: h.st === 'verschoben' ? 'Von gestern verschoben · ca. ' + D.profil.dauer + ' min' : h.st === 'laeuft' ? 'Läuft gerade' : 'ca. ' + D.profil.dauer + ' min', st: 'today' };
-    } else if (istTag(d)) { x = { title: typ(n).titel, note: 'ca. ' + D.profil.dauer + ' min', st: 'plan' }; n++; }
+      else x = { title: h.titel, note: h.st === 'laeuft' ? 'Läuft gerade' : 'ca. ' + (tp && tp.dauer || D.profil.dauer) + ' min', st: 'today' };
+    } else if (tp) x = { title: tp.titel, note: 'ca. ' + (tp.dauer || D.profil.dauer) + ' min', st: 'plan' };
     else x = { title: 'Pause', st: 'rest' };
     out.push(Object.assign(b, x));
   }
@@ -157,30 +161,31 @@ function verlauf() {
 }
 
 // ---------- laufendes Training ----------
+const LEER = { titel: 'Noch kein Plan', uebungen: [] };
 function plan() {
-  const h = heute();
   if (D.laufend && D.laufend.d === heuteKey()) return D.laufend;
-  const t = h.typ || typ(D.einheiten.length);
-  const order = uebungenVon(t);
-  const ex = {};
-  order.forEach((id) => { ex[id] = { ziel: ziel(id), saetze: [], e: null, r: null, notiz: '', fertig: false }; });
-  return { d: heuteKey(), typ: t.typ, titel: t.titel, order, cur: 0, ex, neu: true };
+  const nx = naechstes();
+  const tp = tagPlan(heuteKey()) || (nx && tagPlan(key(nx.d))) || LEER;
+  const items = (tp.uebungen || []).filter((x) => UEBUNGEN[x.id]);
+  const order = items.map((x) => x.id), ex = {};
+  items.forEach((x) => { ex[x.id] = { ziel: { saetze: x.saetze, wdh: x.wdh, kg: x.kg, pause: x.pause || 60 }, hinweis: x.hinweis || '', neu: !zuletzt(x.id), saetze: [], e: null, r: null, notiz: '', fertig: false }; });
+  return { d: heuteKey(), titel: tp.titel, text: tp.text || '', dauer: tp.dauer || D.profil.dauer, order, cur: 0, ex, vorschau: true };
 }
 function starten() {
   if (D.laufend && D.laufend.d === heuteKey()) return D.laufend;
   const p = plan();
-  delete p.neu;
+  delete p.vorschau;
   p.start = Date.now();
-  if (heute().st === 'verschoben') p.verschobenVon = heute().von;
   D.laufend = p;
   speichern();
   return p;
 }
 function uebung(i) {
   const p = D.laufend && D.laufend.d === heuteKey() ? D.laufend : plan();
+  if (!p.order.length) return null;
   const idx = Math.max(0, Math.min(p.order.length - 1, i == null ? p.cur || 0 : i));
   const id = p.order[idx], u = UEBUNGEN[id], x = p.ex[id];
-  return { i: idx, n: p.order.length, id, u, ziel: x.ziel, saetze: x.saetze, e: x.e, r: x.r, notiz: x.notiz, fertig: x.fertig, pauseBis: x.pauseBis || 0, hinweis: zielText(id, x.ziel) };
+  return { i: idx, n: p.order.length, id, u, ziel: x.ziel, saetze: x.saetze, e: x.e, r: x.r, notiz: x.notiz, fertig: x.fertig, pauseBis: x.pauseBis || 0, hinweis: x.hinweis || '' };
 }
 function aendern(i, fn) {
   const p = starten();
@@ -209,7 +214,7 @@ function koerper() {
   const val = { rec: 0.3, mid: 0.7 };
   const h = heute();
   let gs = [];
-  if (['training', 'verschoben', 'laeuft'].includes(h.st)) plan().order.forEach((id) => Object.entries(UEBUNGEN[id].gruppen).forEach(([g, r]) => { if (r === 'h') gs.push(g); }));
+  if (['training', 'laeuft'].includes(h.st)) plan().order.forEach((id) => Object.entries(UEBUNGEN[id].gruppen).forEach(([g, r]) => { if (r === 'h') gs.push(g); }));
   else gs = Object.keys(status);
   const ready = gs.length ? Math.round(100 * gs.reduce((a, g) => a + (val[status[g]] || 1), 0) / gs.length) : 100;
   const namen = { rec: [], mid: [] };
@@ -232,24 +237,14 @@ function konstanz() {
   return { n, soll: Math.max(soll, n) };
 }
 function coach() {
-  const h = heute(), nx = naechstes(), k = konstanz();
+  const h = heute(), nx = naechstes(), T = coachPlan().texte || {};
   const wann = nx ? (nx.tage === 1 ? 'morgen' : 'am ' + WDL[nx.d.getDay()]) : '';
-  const weiter = nx ? ' Weiter geht es ' + wann + ' mit ' + nx.titel + '.' : '';
-  if (h.st === 'erledigt') { const m = dauerMin(h.einheit); return 'Heute erledigt: ' + h.titel + ' in ' + m + (m === 1 ? ' Minute.' : ' Minuten.') + weiter; }
-  if (h.st === 'ruhetag') return (D.einheiten.length ? 'Heute ist Pause, die Muskeln brauchen den Tag.' : 'Willkommen. Heute ist kein Trainingstag.') + weiter;
-  if (h.st === 'verschoben') return 'Gestern hat nicht geklappt, kein Problem. Das Training ist auf heute gerutscht, der Rest der Woche bleibt.';
-  const p = plan(), g = p.order.map((id) => p.ex[id].ziel.grund);
-  if (g.every((x) => x === 'neu')) return 'Heute geht es los mit ' + p.titel + '. Die Gewichte sind geschätzt. Nach dem ersten Satz passt du sie an, ab dann plant die App mit deinen Werten.';
-  const up = g.filter((x) => x === 'mehr' || x === 'wdh').length;
-  const neuN = p.order.filter((id) => p.ex[id].ziel.grund === 'neu').map((id) => UEBUNGEN[id].kurz);
-  const teil = [];
-  if (up) teil.push('Heute geht es bei ' + (up === 1 ? 'einer Übung' : up + ' Übungen') + ' nach oben.');
-  if (neuN.length === 1) teil.push('Neu ist ' + neuN[0] + ', das Gewicht ist geschätzt.');
-  else if (neuN.length) teil.push(neuN.length + ' Übungen sind neu, die Gewichte dafür sind geschätzt.');
-  if (!teil.length) teil.push('Heute gleiche Gewichte wie letztes Mal, Ziel sind saubere Sätze.');
-  return (k.soll ? k.n + ' von ' + k.soll + ' Einheiten in vier Wochen. ' : '') + teil.join(' ');
+  const weiter = nx ? ' Nächstes Training ' + wann + ': ' + nx.titel + '.' : '';
+  if (h.st === 'erledigt') { const m = dauerMin(h.einheit); return T.erledigt || 'Heute erledigt: ' + h.titel + ' in ' + m + (m === 1 ? ' Minute.' : ' Minuten.') + weiter; }
+  if (h.st === 'ruhetag') return (T.ruhetag || 'Heute ist kein Training geplant.') + weiter;
+  const tp = h.tag || tagPlan(heuteKey());
+  return (tp && tp.text) || T.uebersicht || '';
 }
-
 // Rekorde einer Einheit: Übungen mit mehr Gewicht (oder mehr Wdh. beim gleichen Gewicht) als in allen früheren Einheiten
 const besser = (a, b) => !b || a.kg > b.kg || (a.kg === b.kg && a.wdh > b.wdh);
 function rekordeIn(e) {
@@ -272,9 +267,9 @@ function aktivitaet() {
   for (let i = -6; i <= 0; i++) {
     const d = plus(t0, i), k = key(d);
     const v = D.einheiten.filter((e) => e.d === k).reduce((a, e) => a + dauerMin(e), 0);
-    load.push({ day: WD[d.getDay()], v, plan: i === 0 && !v && ['training', 'verschoben', 'laeuft'].includes(h.st) ? true : undefined });
+    load.push({ day: WD[d.getDay()], v, plan: i === 0 && !v && ['training', 'laeuft'].includes(h.st) ? true : undefined });
   }
-  if (load[6].plan) load[6].v = D.profil.dauer;
+  if (load[6].plan) load[6].v = plan().dauer;
   const past = D.einheiten.slice(-5).reverse().map((e) => {
     const d = day(e.d), r = rekordeIn(e);
     return { date: WD[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.', title: e.titel, meta: dauerMin(e) + ' min · ' + e.ex.length + (e.ex.length === 1 ? ' Übung' : ' Übungen'), record: r ? r + '×' : '', recordAria: r ? r + (r === 1 ? ' Rekord' : ' Rekorde') : '' };
@@ -290,8 +285,8 @@ function aktivitaet() {
     const dp = first ? Math.round((best - first) / first * 100) : 0;
     lifts.push({ name: UEBUNGEN[id] ? UEBUNGEN[id].kurz : id, best: hist.length === 1 ? 'neu' : kgText(best) + ' kg', delta: hist.length === 1 ? '' : (dp > 0 ? '+' : dp < 0 ? '−' : '±') + Math.abs(dp) + ' %', h: hist.length > 1 ? h6 : [] });
   });
-  const p = ['training', 'verschoben'].includes(h.st) ? plan() : null;
-  const neuN = p ? p.order.filter((id) => p.ex[id].ziel.grund === 'neu').map((id) => UEBUNGEN[id].kurz) : [];
+  const p = h.st === 'training' ? plan() : null;
+  const neuN = p ? p.order.filter((id) => p.ex[id].neu).map((id) => UEBUNGEN[id].kurz) : [];
   return {
     datum: WDL[t0.getDay()] + ', ' + t0.getDate() + '. ' + MON[t0.getMonth()],
     heute: p ? { title: p.titel, meta: p.order.length + ' Übungen' + (neuN.length && neuN.length < p.order.length ? ' · neu: ' + neuN.join(', ') : '') } : null,
@@ -303,7 +298,7 @@ function aktivitaet() {
 const api = {
   daten: () => D,
   koerper, konstanz, coach, aktivitaet, rekordeIn,
-  heute, kalender, verlauf, naechstes, ziel,
+  heute, kalender, verlauf, naechstes, planSetzen, coachPlan, testplan,
   uebungen: UEBUNGEN, aufwaermen: AUFWAERMEN,
   kgText,
   // Plan für heute (vor dem Start eine Vorschau, danach das laufende Training)
@@ -324,7 +319,7 @@ const api = {
     const p = D.laufend;
     if (!p) return null;
     const ex = p.order.map((id) => Object.assign({ id }, p.ex[id])).filter((x) => x.saetze.length).map(saeubern);
-    const e = Object.assign({ d: p.d, typ: p.typ, titel: p.titel, start: p.start, ende: Date.now(), ex }, p.verschobenVon ? { verschobenVon: p.verschobenVon } : {}, extra || {});
+    const e = Object.assign({ d: p.d, titel: p.titel, start: p.start, ende: Date.now(), ex }, extra || {});
     D.einheiten.push(e);
     D.laufend = null;
     speichern();
@@ -341,7 +336,7 @@ const api = {
   },
   // ---------- Profil, Gewicht, Einstellungen ----------
   profil: () => D.profil,
-  profilSetzen: (patch) => { Object.assign(D.profil, patch); speichern(); neu(); },
+  profilSetzen: (patch) => { Object.assign(D.profil, patch); if (patch.tage) planPruefen(); speichern(); neu(); },
   gewicht: () => D.gewicht,
   gewichtSetzen: (kg) => {
     const k = heuteKey();
@@ -365,5 +360,6 @@ const api = {
   key, day, plus, WD, WDL, MON, dauerMin, istTag, einheitAm
 };
 
+planPruefen();
 window.__fit = api;
 export default api;

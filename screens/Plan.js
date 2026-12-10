@@ -163,8 +163,8 @@ const ITEMS = {
 const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 const itemOf = (id, P) => {
   if (id === 'w' || !P) return ITEMS[id];
-  const u = FIT().uebungen[id], z = P.ex[id].ziel;
-  return { name: u.name, short: u.kurz, muscle: u.linie, icon: u.icon, label: u.geraet, isNew: z.grund === 'neu' };
+  const u = FIT().uebungen[id];
+  return { name: u.name, short: u.kurz, muscle: u.linie, icon: u.icon, label: u.geraet, isNew: !!P.ex[id].neu };
 };
 const ICONS = {
   db: 'M8 24h32M10 17v14M15 15v18M33 15v18M38 17v14',
@@ -293,14 +293,9 @@ class Component extends DCLogic {
       doneText: nDone + ' von ' + order.length + ' erledigt',
       nextShort: cur ? itemOf(cur, P).short : 'Abschluss',
       planTitle: P ? P.titel : 'Oberkörper · Bauch',
-      planMeta: P ? 'Aufwärmen + ' + P.order.length + ' Übungen · ca. ' + FIT().profil().dauer + ' min' : 'Aufwärmen + 6 Übungen · ca. 60 min',
-      planCoach: P ? (() => {
-        const g = P.order.map((id) => P.ex[id].ziel.grund);
-        const nNeu = g.filter((x) => x === 'neu').length, nUp = g.filter((x) => x === 'mehr' || x === 'wdh').length;
-        if (nNeu === g.length) return 'Die Gewichte sind geschätzt. Pass sie nach dem ersten Satz unter „Anpassen“ an, ab dann plant die App mit deinen Werten.';
-        const neuN = P.order.filter((id) => P.ex[id].ziel.grund === 'neu').map((id) => FIT().uebungen[id].kurz);
-        return (nUp ? 'Bei ' + (nUp === 1 ? 'einer Übung' : nUp + ' Übungen') + ' geht es heute nach oben.' : 'Heute gleiche Gewichte wie letztes Mal, Ziel sind saubere Sätze.') + (neuN.length ? ' Neu: ' + neuN.join(', ') + '.' : '');
-      })() : 'Neu ist die Bauchmaschine. Dein Rumpf stand drei Wochen still, deshalb kommt sie an den Anfang. Die Beine haben heute Pause.',
+      planMeta: P ? 'Aufwärmen + ' + P.order.length + ' Übungen · ca. ' + (P.dauer || FIT().profil().dauer) + ' min' : 'Aufwärmen + 6 Übungen · ca. 60 min',
+      planCoach: P ? P.text || '' : 'Neu ist die Bauchmaschine. Dein Rumpf stand drei Wochen still, deshalb kommt sie an den Anfang. Die Beine haben heute Pause.',
+      hasCoach: !P || !!P.text,
       detailHref,
       edgeTrack: 'position: absolute; left: ' + (t.A ? 5 : 0) + 'px; top: ' + (t.A ? 4 : 0) + 'px; bottom: ' + (t.A ? 12 : 0) + 'px; width: ' + (t.A ? 3 : 2) + 'px; border-radius: 2px; background: ' + (t.A ? p.s2 : p.idle) + '; z-index: 1',
       edgeFill: 'width: 100%; border-radius: 2px; background: ' + p.acc + '; height: ' + ((ci + 0.5) / order.length * 100).toFixed(1) + '%',
@@ -335,6 +330,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       </div>
     </div>
 
+    ${v.hasCoach ? html`
     <div style=${v.t.cbWrap}>
       <div style=${v.t.cbBubble}>
         <span style=${v.t.cbTail}></span>
@@ -342,6 +338,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
         <p style=${v.t.cbText}>${v.planCoach}</p>
       </div>
     </div>
+    ` : null}
 
     <div style=${v.listHead}>
       <div style="display: flex; align-items: center; gap: 2px">
