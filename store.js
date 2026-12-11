@@ -345,25 +345,29 @@ function kraftTrend() {
   return r.length ? { v: r.reduce((x, y) => x + y, 0) / r.length * 100, n: r.length } : null;
 }
 function kennzahlen() {
-  const w = D.profil.figur === 'w', g = D.profil.groesse, P = (x) => Math.round(x);
+  // drei Teilwerte: Kraft 40, Taille 35, Körperfett + FFMI 25 (zusammen 100); Bewertung je Teil 0 bis 1
+  const w = D.profil.figur === 'w', g = D.profil.groesse;
   const t = letzter('taille'), kg = letzter('kg'), fe = letzter('fett'), fs = fettGeschaetzt();
   const fett = fe && (!fs || fe.d >= fs.d) ? fe : fs;
   const kr = kraftTrend();
-  const teile = [];
   const whtr = t ? t.v / (g * 100) : null;
-  teile.push({ k: 'taille', name: 'Taille', wert: t ? whtr.toFixed(2).replace('.', ',') : null, info: 'Taille ÷ Größe, Ziel unter 0,50',
-    punkte: t ? P(stufe(whtr, [[0.45, 25], [0.5, 20], [0.55, 10], [0.6, 0]])) : null });
-  teile.push({ k: 'kraft', name: 'Kraft', wert: kr ? (kr.v >= 0 ? '+' : '−') + Math.abs(Math.round(kr.v)) + ' %' : null, info: 'Maximalkraft in 4 Wochen',
-    punkte: kr ? P(stufe(kr.v, [[-5, 0], [0, 10], [5, 20], [10, 25]])) : null });
-  teile.push({ k: 'fett', name: 'Körperfett', wert: fett ? (fett.geschaetzt ? '≈ ' : '') + String(Math.round(fett.v)) + ' %' : null, info: w ? 'Ziel 18 bis 23 %' : 'Ziel 10 bis 15 %',
-    punkte: fett ? P(stufe(fett.v, w ? [[14, 15], [18, 25], [23, 25], [28, 20], [33, 10], [38, 0]] : [[6, 15], [10, 25], [15, 25], [20, 20], [25, 10], [30, 0]])) : null });
-  let ffmi = null;
-  if (fett && kg) ffmi = kg.v * (1 - fett.v / 100) / (g * g) + 6.1 * (1.8 - g);
-  teile.push({ k: 'muskel', name: 'Muskeln', wert: ffmi ? 'FFMI ' + ffmi.toFixed(1).replace('.', ',') : null, info: 'Fettfreie Masse je Größe, Ziel ' + (w ? '18' : '22'),
-    punkte: ffmi ? P(stufe(ffmi, w ? [[13, 0], [18, 25]] : [[16, 0], [22, 25]])) : null });
-  const da = teile.filter((x) => x.punkte != null);
-  const gesamt = da.length ? Math.round(da.reduce((a, x) => a + x.punkte, 0) * 4 / da.length) : null;
-  return { gesamt, n: da.length, teile, fettGeschaetzt: !!(fett && fett.geschaetzt) };
+  const ffmi = fett && kg ? kg.v * (1 - fett.v / 100) / (g * g) + 6.1 * (1.8 - g) : null;
+  const rKraft = kr ? stufe(kr.v, [[-5, 0], [0, 0.4], [5, 0.8], [10, 1]]) : null;
+  const rTaille = t ? stufe(whtr, [[0.45, 1], [0.5, 0.8], [0.55, 0.4], [0.6, 0]]) : null;
+  const rFett = fett ? stufe(fett.v, w ? [[14, 0.6], [18, 1], [23, 1], [28, 0.8], [33, 0.4], [38, 0]] : [[6, 0.6], [10, 1], [15, 1], [20, 0.8], [25, 0.4], [30, 0]]) : null;
+  const rFfmi = ffmi ? stufe(ffmi, w ? [[13, 0], [18, 1]] : [[16, 0], [22, 1]]) : null;
+  const rKoerper = rFett == null ? null : rFfmi == null ? rFett : (rFett + rFfmi) / 2;
+  const komma = (x, n) => x.toFixed(n).replace('.', ',');
+  const teile = [
+    { k: 'kraft', name: 'Kraft', max: 40, r: rKraft, wert: kr ? (kr.v >= 0 ? '+' : '−') + Math.abs(Math.round(kr.v)) + ' %' : null, info: 'Maximalkraft in 4 Wochen' },
+    { k: 'taille', name: 'Taille', max: 35, r: rTaille, wert: t ? komma(whtr, 2) : null, info: 'Taille ÷ Größe, Ziel unter 0,50' },
+    { k: 'koerper', name: 'Fett + Muskeln', max: 25, r: rKoerper,
+      wert: fett ? (fett.geschaetzt ? '≈ ' : '') + Math.round(fett.v) + ' %' + (ffmi ? ' · ' + komma(ffmi, 1) : '') : null,
+      info: 'Körperfett (Ziel ' + (w ? '18 bis 23' : '10 bis 15') + ' %) und FFMI, fettfreie Masse je Größe (Ziel ' + (w ? '18' : '22') + ')' }
+  ].map((x) => Object.assign(x, { punkte: x.r == null ? null : Math.round(x.r * x.max) }));
+  const da = teile.filter((x) => x.punkte != null), maxDa = da.reduce((a, x) => a + x.max, 0);
+  const gesamt = da.length ? Math.round(da.reduce((a, x) => a + x.punkte, 0) / maxDa * 100) : null;
+  return { gesamt, n: da.length, von: teile.length, teile, fettGeschaetzt: !!(fett && fett.geschaetzt), fett: fett ? fett.v : null, ffmi };
 }
 function masseSetzen(feld, v) {
   const k = heuteKey();

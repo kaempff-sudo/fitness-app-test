@@ -203,12 +203,11 @@ const HIST = [
   { kw: 'KW 48', start: 30, max: 30, marks: { 0: 'd', 2: 'd', 3: 'd', 5: 'd' } },
   { kw: 'KW 49', start: 7, max: 31, marks: { 1: 'd', 2: 't' } }
 ];
-// Form: vier Teilwerte zu je 25 Punkten (Demo für den Canvas; in der App aus Maßen, Gewicht und Trainingslog)
-const FORM_DEMO = { gesamt: 85, n: 4, teile: [
-  { name: 'Taille', wert: '0,47', punkte: 23, info: 'Taille ÷ Größe, Ziel unter 0,50' },
-  { name: 'Kraft', wert: '+9 %', punkte: 24, info: 'Maximalkraft in 4 Wochen' },
-  { name: 'Körperfett', wert: '17 %', punkte: 23, info: 'Ziel 10 bis 15 %' },
-  { name: 'Muskeln', wert: 'FFMI 19,7', punkte: 15, info: 'Fettfreie Masse je Größe, Ziel 22' }
+// Form: drei Teilwerte, Kraft 40, Taille 35, Körperfett + FFMI 25 (Demo für den Canvas; in der App aus Maßen, Gewicht und Trainingslog)
+const FORM_DEMO = { gesamt: 89, n: 3, von: 3, teile: [
+  { name: 'Kraft', max: 40, wert: '+9 %', punkte: 38, info: 'Maximalkraft in 4 Wochen' },
+  { name: 'Taille', max: 35, wert: '0,47', punkte: 32, info: 'Taille ÷ Größe, Ziel unter 0,50' },
+  { name: 'Fett + Muskeln', max: 25, wert: '17 % · 19,7', punkte: 19, info: 'Körperfett (Ziel 10 bis 15 %) und FFMI, fettfreie Masse je Größe (Ziel 22)' }
 ] };
 const CLOUD = 'M7 19h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 10.1 4.5 4.5 0 0 0 7 19z';
 // a training that was started and not finished yet: shown as a bar above the tabs.
@@ -294,22 +293,23 @@ class Component extends DCLogic {
       greeting,
       coachMsg: F ? F.coach() : COACH[heute],
       formNum: FM.gesamt == null ? '–' : String(FM.gesamt),
-      formSub: FM.n === 4 ? '' : FM.n ? 'aus ' + FM.n + ' von 4 Werten' : 'Noch keine Werte',
-      formAria: FM.gesamt == null ? 'Form: noch keine Werte' : 'Form ' + FM.gesamt + ' von 100 Punkten, aus ' + FM.n + ' von 4 Werten',
+      formSub: FM.n === FM.von ? '' : FM.n ? 'aus ' + FM.n + ' von ' + FM.von + ' Werten' : 'Noch keine Werte',
+      formAria: FM.gesamt == null ? 'Form: noch keine Werte' : 'Form ' + FM.gesamt + ' von 100 Punkten, aus ' + FM.n + ' von ' + FM.von + ' Werten',
       formRows: FM.teile.map((x) => ({
-        name: x.name, wert: x.wert || '–', pts: x.punkte == null ? '–' : String(x.punkte),
-        aria: x.name + ': ' + (x.wert || 'kein Wert') + (x.punkte == null ? '' : ', ' + x.punkte + ' von 25 Punkten') + '. ' + x.info,
-        fill: 'display: block; height: 100%; width: ' + (x.punkte == null ? 0 : x.punkte / 25 * 100).toFixed(0) + '%; background: ' + p.acc
+        name: x.name, wert: x.wert || '–', pts: x.punkte == null ? '–' : String(x.punkte), max: String(x.max),
+        aria: x.name + ': ' + (x.wert || 'kein Wert') + (x.punkte == null ? '' : ', ' + x.punkte + ' von ' + x.max + ' Punkten') + '. ' + x.info,
+        fill: 'display: block; height: 100%; width: ' + (x.punkte == null ? 0 : x.punkte / x.max * 100).toFixed(0) + '%; background: ' + p.acc
       })),
       formHead: 'display: flex; justify-content: space-between; align-items: baseline',
       formLink: 'font-size: 13px; color: ' + p.muted + '; text-decoration: underline; text-underline-offset: 3px; padding: 12px 0; margin: -12px 0',
       formTop: 'display: flex; align-items: baseline; gap: 12px',
       formList: 'display: flex; flex-direction: column',
-      formRow: 'display: grid; grid-template-columns: minmax(0, 1fr) auto 64px 24px; gap: 12px; align-items: center; min-height: 36px; border-top: 1px solid ' + p.line,
+      formRow: 'display: grid; grid-template-columns: minmax(0, 1fr) auto 48px 44px; gap: 12px; align-items: center; min-height: 36px; border-top: 1px solid ' + p.line,
       formName: 'font-size: 15px',
       formVal: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted + '; white-space: nowrap',
       formTrack: 'display: block; height: 4px; background: ' + p.s2,
-      formPts: 'font-family: ' + p.num + '; font-size: 13px; text-align: right',
+      formPts: 'font-family: ' + p.num + '; font-size: 13px; text-align: right; white-space: nowrap',
+      formMax: 'color: ' + p.muted,
       konRow: 'display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 20px; border-bottom: 1px solid ' + p.line,
       konVal: 'font-family: ' + p.num + '; font-size: 20px',
       konUnit: 'font-family: inherit; font-size: 13px; color: ' + p.muted,
@@ -520,7 +520,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
             <span style=${v.formName}>${f.name}</span>
             <span style=${v.formVal}>${f.wert}</span>
             <span style=${v.formTrack}><span style=${f.fill}></span></span>
-            <span style=${v.formPts}>${f.pts}</span>
+            <span style=${v.formPts}>${f.pts}<span style=${v.formMax}>/${f.max}</span></span>
           </div>
         `)}
       </div>
