@@ -1,6 +1,6 @@
 // Alle Daten der App, gespeichert auf diesem Gerät (localStorage "fitDaten").
 // Die Bildschirme lesen über window.__fit; im Design-Canvas fehlt es, dort zeigen sie Beispieldaten.
-import { UEBUNGEN, TESTPLAN, AUFWAERMEN } from './data/uebungen.js';
+import { UEBUNGEN, TESTPLAN, AUFWAERMEN, bilder } from './data/uebungen.js';
 
 const KEY = 'fitDaten', V = 1;
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -15,8 +15,9 @@ const kgText = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
 
 const frisch = () => ({
   v: V, seit: heuteKey(),
-  profil: { groesse: 1.82, geburt: '1992-03', ziel: 'Muskelaufbau', tage: ['Di', 'Mi', 'Fr', 'So'], dauer: 60, verschieben: true, ausgeschlossen: [] },
-  gewicht: [], einheiten: [], laufend: null, fragen: [], checkins: []
+  // name und figur: vorbereitet für zwei Personen mit je eigenem iPhone (Figur 'm' oder 'w' für die Animationen)
+  profil: { name: 'Friedrich', figur: 'm', groesse: 1.82, geburt: '1992-03', ziel: 'Muskelaufbau', tage: ['Di', 'Mi', 'Fr', 'So'], dauer: 60, verschieben: true, ausgeschlossen: [] },
+  gewicht: [], einheiten: [], laufend: null, checkins: []
 });
 
 let D = laden();
@@ -78,6 +79,9 @@ function planPruefen() {
   if (!D.coach || D.coach.von === 'Testplan') { const tp = testplan(); if (!D.coach || JSON.stringify(D.coach.tage) !== JSON.stringify(tp.tage)) D.coach = tp; }
   speichern('plan');
 }
+
+// Animationen passend zur Figur der Person (Frau: assets/ex/w/…, sobald es sie für die Übung gibt)
+const mitBildern = (u) => Object.assign({}, u, { sprites: bilder(u.id, D.profil.figur) });
 
 // das letzte erledigte Training einer Übung (für „Neu“ und Rekorde)
 function zuletzt(id) {
@@ -187,7 +191,7 @@ function uebung(i) {
   const p = D.laufend && D.laufend.d === heuteKey() ? D.laufend : plan();
   if (!p.order.length) return null;
   const idx = Math.max(0, Math.min(p.order.length - 1, i == null ? p.cur || 0 : i));
-  const id = p.order[idx], u = UEBUNGEN[id], x = p.ex[id];
+  const id = p.order[idx], u = mitBildern(UEBUNGEN[id]), x = p.ex[id];
   return { i: idx, n: p.order.length, id, u, ziel: x.ziel, saetze: x.saetze, e: x.e, r: x.r, notiz: x.notiz, fertig: x.fertig, pauseBis: x.pauseBis || 0, hinweis: x.hinweis || '' };
 }
 function aendern(i, fn) {
@@ -371,7 +375,7 @@ const api = {
     neu();
   },
   beiAenderung: (f) => horcher.push(f),
-  // ---------- Check-in und Fragen an den Coach ----------
+  // ---------- Check-in ----------
   checkin: (a) => {
     const k = heuteKey();
     D.checkins = (D.checkins || []).filter((c) => c.d !== k).concat([Object.assign({ d: k, zeit: new Date().toISOString() }, a)]);
@@ -380,8 +384,6 @@ const api = {
     neu();
   },
   checkinHeute: () => (D.checkins || []).some((c) => c.d === heuteKey()),
-  frage: (text) => { D.fragen = (D.fragen || []).concat([{ zeit: new Date().toISOString(), text }]); speichern(); neu(); },
-  fragen: () => D.fragen || [],
   key, day, plus, WD, WDL, MON, dauerMin, istTag, einheitAm
 };
 

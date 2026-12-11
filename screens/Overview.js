@@ -204,13 +204,6 @@ const HIST = [
   { kw: 'KW 49', start: 7, max: 31, marks: { 1: 'd', 2: 't' } }
 ];
 const CLOUD = 'M7 19h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 10.1 4.5 4.5 0 0 0 7 19z';
-const coachReply = (txt) => {
-  const x = txt.toLowerCase();
-  if (/zeit|min|kurz|eilig|stress/.test(x)) return 'Alles klar, ich plane kürzer.';
-  if (/zwick|schmerz|weh|knie|schulter|rücken|nacken/.test(x)) return 'Danke. Ich lasse die Stelle erst mal raus.';
-  if (/pause|müde|krank|urlaub/.test(x)) return 'Verstanden. Ich schiebe das nächste Training.';
-  return 'Notiert. Fließt in die nächste Planung ein.';
-};
 // a training that was started and not finished yet: shown as a bar above the tabs.
 // During a pause between sets the bar shows the rest clock (counts on after the planned time).
 const trainingRun = (props, demoPause, now) => {
@@ -234,11 +227,9 @@ const TICK = (self) => {
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    const demoSent = props && props.coach === 'Antwort';
     this.demoPause = props && props.pause === 'Läuft' ? Date.now() + 48000 : 0;
     this.state = {
-      back: false, sel: PAST, calOpen: props && props.kalender === 'Offen', navHidden: false, syncOpen: false, askOpen: false,
-      draft: '', sent: demoSent ? { text: 'Freitag habe ich nur 40 Minuten.', reply: coachReply('40 Minuten') } : null
+      back: false, sel: PAST, calOpen: props && props.kalender === 'Offen', navHidden: false, syncOpen: false
     };
   }
   componentDidMount() { TICK(this); }
@@ -249,7 +240,8 @@ class Component extends DCLogic {
     const t = makeTheme('M', 'R7', this.props.akzent ?? 'Lime');
     const p = t.p;
     const h = new Date().getHours();
-    const greeting = (h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend') + ', Friedrich.';
+    const nm = FIT() ? FIT().profil().name : 'Friedrich';
+    const greeting = (h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend') + (nm ? ', ' + nm + '.' : '.');
     const pending = this.props.sync === 'Offen';
     const ciDone = this.props.checkin === 'Erledigt';
     const run = trainingRun(this.props, this.demoPause);
@@ -283,11 +275,6 @@ class Component extends DCLogic {
       }
       return { kw: w.kw, days };
     });
-    const send = () => {
-      const txt = (s.draft || '').trim();
-      if (!txt) return;
-      this.setState({ sent: { text: txt, reply: coachReply(txt) }, draft: '', askOpen: true, seen: true });
-    };
     // readiness: colour runs from red (0 %) over yellow (50 %) to green (100 %)
     const READY = K ? K.ready : 82;
     const hue = READY < 50 ? 8 + READY / 50 * 40 : 48 + (READY - 50) / 50 * 87;
@@ -345,29 +332,7 @@ class Component extends DCLogic {
 
       coachWrap: 'display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 16px 20px 18px; border-bottom: 1px solid ' + p.line,
       coachText: 'margin: 0; font-size: 15px; line-height: 1.5; color: ' + p.text,
-      askOpen: s.askOpen,
-      toggleAsk: () => this.setState({ askOpen: !s.askOpen, seen: true }),
-      askDot: !!s.sent && !s.askOpen && !s.seen,
-      askDotStyle: 'width: 8px; height: 8px; border-radius: 999px; background: ' + p.acc,
       coachIcon: this.props.coachIcon !== 'Ohne',
-      chatLabel: s.askOpen ? 'Chat schließen' : s.sent && !s.seen ? 'Neue Antwort' : 'Zum Chat',
-      chatChev: 'transition: transform 0.2s; transform: rotate(' + (s.askOpen ? 90 : 0) + 'deg)',
-      showChat: !!s.sent && s.askOpen,
-      hasSent: !!s.sent,
-      askAria: s.sent && !s.seen ? 'Neue Antwort vom Coach' : 'Mit dem Coach schreiben',
-      sentText: s.sent ? s.sent.text : '',
-      replyText: s.sent ? s.sent.reply : '',
-      chatWrap: 'align-self: stretch; display: flex; flex-direction: column; gap: 12px; margin-top: 4px',
-      myMsg: 'align-self: flex-end; max-width: 80%; padding: 8px 12px; font-size: 15px; line-height: 1.4; color: ' + p.text + '; background: ' + p.s1,
-      bubble: 'position: relative; align-self: flex-start; margin-left: 6px; max-width: 85%; padding: 9px 12px; font-size: 15px; line-height: 1.4; color: ' + p.text + '; background: ' + p.s2 + '; box-shadow: inset 0 0 0 1px ' + p.idle,
-      bubbleTail: 'position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; background: ' + p.s2 + '; border-left: 1px solid ' + p.idle + '; border-bottom: 1px solid ' + p.idle + '; transform: rotate(45deg)',
-      askRow: 'align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) 48px; margin-top: 4px; border: 1px solid ' + p.idle,
-      askInput: 'min-width: 0; height: 48px; padding: 0 14px; border: 0; outline: none; background: transparent; color: ' + p.text + '; font-family: inherit; font-size: 15px',
-      draft: s.draft,
-      onDraft: (e) => this.setState({ draft: e.currentTarget.value }),
-      onAskKey: (e) => { if (e.key === 'Enter') send(); },
-      send,
-      sendBtn: 'height: 48px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; cursor: pointer; ' + ((s.draft || '').trim() ? 'background: ' + p.acc + '; color: ' + p.onAcc : 'background: transparent; color: ' + p.muted),
 
       section: 'padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid ' + p.line,
       acc: p.acc,
@@ -470,29 +435,7 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
           </span>
         </div>
         <p style=${v.t.cbText}>${v.coachMsg}</p>
-        <button onClick=${v.toggleAsk} aria-label=${v.askAria} aria-expanded=${v.askOpen} style=${v.t.cbChatBtn}>
-          <span>${v.chatLabel}</span>
-          ${v.askDot ? html`<span style=${v.askDotStyle}></span>` : null}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" style=${v.chatChev}><path d="M9 6l6 6-6 6"></path></svg>
-        </button>
       </div>
-      ${v.showChat ? html`
-        <div style=${v.chatWrap}>
-          <span style=${v.myMsg}>${v.sentText}</span>
-          <div style=${v.bubble}>
-            <span style=${v.bubbleTail}></span>
-            <span style="position: relative">${v.replyText}</span>
-          </div>
-        </div>
-      ` : null}
-      ${v.askOpen ? html`
-        <div style=${v.askRow}>
-          <input value=${v.draft} onInput=${v.onDraft} onKeyDown=${v.onAskKey} placeholder="Dem Coach etwas sagen" aria-label="Nachricht an den Coach" style=${v.askInput} />
-          <button onClick=${v.send} aria-label="Senden" style=${v.sendBtn}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
-          </button>
-        </div>
-      ` : null}
     </div>
 
     <div style=${v.section}>

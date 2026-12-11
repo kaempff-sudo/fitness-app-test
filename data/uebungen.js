@@ -1,7 +1,11 @@
 // Übungsbibliothek (Bausteine für den Coach) und Testplan. Animationen: 4×4-Sprites (16 Posen) aus fünf Blickwinkeln, Look C.
 // gruppen: Muskelgruppen der Körperkarte, h = Hauptmuskel, n = hilft mit.
 // schritt: kleinster Gewichtsschritt am Gerät (nur für die Auswahl beim Eintragen, keine Steigerungsregel).
-const sp = (id) => [0, 1, 2, 3, 4].map((v) => 'assets/ex/' + id + '-v' + v + '.webp');
+// Bilder je Figur: m = Mann (assets/ex/), w = Frau (assets/ex/w/). Hat eine Übung noch keine Frauen-Bilder, zeigt sie die des Mannes.
+// Sobald es Frauen-Bilder gibt: die id in FIGUR_W eintragen.
+export const FIGUR_W = [];
+export const bilder = (id, figur) => [0, 1, 2, 3, 4].map((v) => 'assets/ex/' + (figur === 'w' && FIGUR_W.includes(id) ? 'w/' : '') + id + '-v' + v + '.webp');
+const sp = (id) => bilder(id, 'm');
 
 export const UEBUNGEN = {
   chest: {
