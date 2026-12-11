@@ -203,6 +203,13 @@ const HIST = [
   { kw: 'KW 48', start: 30, max: 30, marks: { 0: 'd', 2: 'd', 3: 'd', 5: 'd' } },
   { kw: 'KW 49', start: 7, max: 31, marks: { 1: 'd', 2: 't' } }
 ];
+// Form: vier Teilwerte zu je 25 Punkten (Demo für den Canvas; in der App aus Maßen, Gewicht und Trainingslog)
+const FORM_DEMO = { gesamt: 85, n: 4, teile: [
+  { name: 'Taille', wert: '0,47', punkte: 23, info: 'Taille ÷ Größe, Ziel unter 0,50' },
+  { name: 'Kraft', wert: '+9 %', punkte: 24, info: 'Maximalkraft in 4 Wochen' },
+  { name: 'Körperfett', wert: '17 %', punkte: 23, info: 'Ziel 10 bis 15 %' },
+  { name: 'Muskeln', wert: 'FFMI 19,7', punkte: 15, info: 'Fettfreie Masse je Größe, Ziel 22' }
+] };
 const CLOUD = 'M7 19h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 10.1 4.5 4.5 0 0 0 7 19z';
 // a training that was started and not finished yet: shown as a bar above the tabs.
 // During a pause between sets the bar shows the rest clock (counts on after the planned time).
@@ -246,6 +253,7 @@ class Component extends DCLogic {
     const ciDone = this.props.checkin === 'Erledigt';
     const run = trainingRun(this.props, this.demoPause);
     const F = FIT(), H = F ? F.heute() : null, K = F ? F.koerper() : null, KO = F ? F.konstanz() : null;
+    const FM = F ? F.kennzahlen() : FORM_DEMO;
     const heuteX = H ? ({ ruhetag: 'Ruhetag', verschoben: 'Verschoben' }[H.st] || 'Training') : COACH[this.props.heute] ? this.props.heute : 'Training';
     const startX = H ? { meta: 'Heute · ca. ' + F.profil().dauer + ' min', title: H.titel } : START;
     const start = run || heuteX === 'Ruhetag' || this.props.heuteErledigt === 'Ja' || (H && H.st === 'erledigt') ? null : heuteX === 'Verschoben' ? { meta: 'Heute · von gestern verschoben', title: startX.title } : startX;
@@ -285,8 +293,26 @@ class Component extends DCLogic {
       nav: t.nav7('o', s.navHidden, run, start),
       greeting,
       coachMsg: F ? F.coach() : COACH[heute],
-      krNum: F ? '–' : '31',
-      krSub: F ? 'kommt mit dem Coach' : 'vor 3 Monaten 33',
+      formNum: FM.gesamt == null ? '–' : String(FM.gesamt),
+      formSub: FM.n === 4 ? '' : FM.n ? 'aus ' + FM.n + ' von 4 Werten' : 'Noch keine Werte',
+      formAria: FM.gesamt == null ? 'Form: noch keine Werte' : 'Form ' + FM.gesamt + ' von 100 Punkten, aus ' + FM.n + ' von 4 Werten',
+      formRows: FM.teile.map((x) => ({
+        name: x.name, wert: x.wert || '–', pts: x.punkte == null ? '–' : String(x.punkte),
+        aria: x.name + ': ' + (x.wert || 'kein Wert') + (x.punkte == null ? '' : ', ' + x.punkte + ' von 25 Punkten') + '. ' + x.info,
+        fill: 'display: block; height: 100%; width: ' + (x.punkte == null ? 0 : x.punkte / 25 * 100).toFixed(0) + '%; background: ' + p.acc
+      })),
+      formHead: 'display: flex; justify-content: space-between; align-items: baseline',
+      formLink: 'font-size: 13px; color: ' + p.muted + '; text-decoration: underline; text-underline-offset: 3px; padding: 12px 0; margin: -12px 0',
+      formTop: 'display: flex; align-items: baseline; gap: 12px',
+      formList: 'display: flex; flex-direction: column',
+      formRow: 'display: grid; grid-template-columns: minmax(0, 1fr) auto 64px 24px; gap: 12px; align-items: center; min-height: 36px; border-top: 1px solid ' + p.line,
+      formName: 'font-size: 15px',
+      formVal: 'font-family: ' + p.num + '; font-size: 13px; color: ' + p.muted + '; white-space: nowrap',
+      formTrack: 'display: block; height: 4px; background: ' + p.s2,
+      formPts: 'font-family: ' + p.num + '; font-size: 13px; text-align: right',
+      konRow: 'display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 20px; border-bottom: 1px solid ' + p.line,
+      konVal: 'font-family: ' + p.num + '; font-size: 20px',
+      konUnit: 'font-family: inherit; font-size: 13px; color: ' + p.muted,
       koNum: KO ? String(KO.n) : '11',
       koDen: KO ? String(KO.soll) : '12',
       onScroll: (e) => {
@@ -351,9 +377,6 @@ class Component extends DCLogic {
         { title: 'Bereit', dot: 'width: 10px; height: 10px; background: ' + (this.props.karte !== 'Anatomisch' ? '#545963' : '#C9CED5') }
       ],
       legendItem: 'display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: ' + p.muted,
-      twoCol: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid ' + p.line,
-      colLeft: 'display: flex; flex-direction: column; gap: 6px; padding: 16px 16px 16px 20px; border-right: 1px solid ' + p.line,
-      colRight: 'display: flex; flex-direction: column; gap: 6px; padding: 16px 20px 16px 16px',
       midNum: 'font-family: ' + p.num + '; font-size: 40px; line-height: 1',
       midUnit: 'font-size: 17px; color: ' + p.muted,
       smallMuted: 'font-size: 13px; line-height: 1.4; color: ' + p.muted,
@@ -482,17 +505,30 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       </div>
     </div>
 
-    <div style=${v.twoCol}>
-      <div style=${v.colLeft}>
-        <span style=${v.t.label}>Kraftalter</span>
-        <span style=${v.midNum}>${v.krNum}</span>
-        <span style=${v.smallMuted}>${v.krSub}</span>
+    <div style=${v.section}>
+      <div style=${v.formHead}>
+        <span style=${v.t.label}>Form</span>
+        <a href="R7_Settings.dc.html" style=${v.formLink}>Maße eintragen</a>
       </div>
-      <div style=${v.colRight}>
-        <span style=${v.t.label}>Konstanz</span>
-        <span style=${v.midNum}>${v.koNum}<span style=${v.midUnit}>/${v.koDen}</span></span>
-        <span style=${v.smallMuted}>Einheiten in 4 Wochen</span>
+      <div style=${v.formTop}>
+        <span style=${v.midNum} aria-label=${v.formAria}>${v.formNum}<span style=${v.midUnit}>/100</span></span>
+        <span style=${v.smallMuted}>${v.formSub}</span>
       </div>
+      <div style=${v.formList}>
+        ${(v.formRows || []).map((f) => html`
+          <div style=${v.formRow} aria-label=${f.aria}>
+            <span style=${v.formName}>${f.name}</span>
+            <span style=${v.formVal}>${f.wert}</span>
+            <span style=${v.formTrack}><span style=${f.fill}></span></span>
+            <span style=${v.formPts}>${f.pts}</span>
+          </div>
+        `)}
+      </div>
+    </div>
+
+    <div style=${v.konRow}>
+      <span style=${v.t.label}>Konstanz</span>
+      <span style=${v.konVal}>${v.koNum}<span style=${v.konUnit}>/${v.koDen} Einheiten in 4 Wochen</span></span>
     </div>
 
     ${v.ciOpen ? html`

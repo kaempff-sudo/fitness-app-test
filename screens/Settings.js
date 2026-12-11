@@ -154,11 +154,18 @@ const WHIST = [77.8, 77.9, 77.7, 78.0, 78.1, 78.0, 78.3, 78.4];
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 // In the phone app profile, weight and plan settings live in the app's store (window.__fit); the canvas shows this demo.
 const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
+// Maße für die Form auf der Übersicht: Größe im Profil, Taille, Hals und Körperfett mit Datum (Maßband, Waage)
+const MASS = {
+  groesse: { label: 'Größe', unit: ' m', min: 1.4, max: 2.1, step: 0.01, dec: 2, demo: 1.82 },
+  taille: { label: 'Taille', unit: ' cm', min: 55, max: 140, step: 0.5, dec: 1, demo: 85, start: 85, info: 'auf Nabelhöhe' },
+  hals: { label: 'Hals', unit: ' cm', min: 28, max: 52, step: 0.5, dec: 1, demo: 38, start: 38, info: 'für Körperfett ohne Waage' },
+  fett: { label: 'Körperfett', unit: ' %', min: 4, max: 45, step: 0.5, dec: 1, demo: 17, start: 18, info: 'von der Waage' }
+};
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     const F = FIT(), W = F ? F.gewicht() : null, P = F ? F.profil() : null;
-    this.state = { editing: false, weight: W && W.length ? W[W.length - 1].kg : 78.4, days: P ? Object.fromEntries(P.tage.map((d) => [d, true])) : { Di: true, Mi: true, Fr: true, So: true }, shift: P ? P.verschieben : true, accent: null, msg: null };
+    this.state = { editing: false, weight: W && W.length ? W[W.length - 1].kg : 78.4, days: P ? Object.fromEntries(P.tage.map((d) => [d, true])) : { Di: true, Mi: true, Fr: true, So: true }, shift: P ? P.verschieben : true, accent: null, msg: null, medit: null, mval: null };
   }
   renderVals() { return caseFix(this.vals(), this.props.titel); }
   vals() {
@@ -242,8 +249,49 @@ class Component extends DCLogic {
         };
         inp.click();
       },
+      mBlock: 'display: flex; flex-direction: column; border-bottom: 1px solid ' + p.line,
+      mRow: 'display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 20px; box-sizing: border-box; border: 0; background: transparent; color: inherit; font-family: inherit; text-align: left; cursor: pointer; width: 100%',
+      mRight: 'display: flex; align-items: baseline; gap: 10px',
+      mEdit: 'display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 0 20px 14px',
+      mOk: t.ghost + '; border-color: ' + p.acc + '; background: ' + p.acc + '; color: ' + p.onAcc,
+      mrows: Object.keys(MASS).map((k) => {
+        const m = MASS[k], open = s.medit === k;
+        let v = null, d = null;
+        if (k === 'groesse') v = P ? P.groesse : m.demo;
+        else if (F) { const x = F.mass(k); if (x) { v = x.v; d = x.d; } }
+        else { v = m.demo; d = '2026-11-28'; }
+        let meta = '';
+        if (k === 'fett' && F && v == null) { const g = F.fettGeschaetzt(); if (g) { v = g.v; meta = 'geschätzt'; } }
+        if (d && !meta) { const days = Math.round((Date.now() - new Date(d + 'T12:00')) / 864e5); meta = days < 1 ? 'heute' : days < 14 ? 'vor ' + days + (days === 1 ? ' Tag' : ' Tagen') : 'vor ' + Math.round(days / 7) + ' Wochen'; }
+        if (v == null) meta = m.info || '';
+        return {
+          label: m.label, open, meta,
+          value: v == null ? 'Eintragen' : fmt(Number(v).toFixed(k === 'fett' ? 1 : m.dec).replace(/[.,]0$/, '')) + m.unit,
+          pick: () => this.setState(open ? { medit: null } : { medit: k, mval: v == null ? m.start : v })
+        };
+      }),
+      mSave: () => {
+        const k = s.medit, v = s.mval;
+        if (F && k) { if (k === 'groesse') F.profilSetzen({ groesse: v }); else F.masseSetzen(k, v); }
+        this.setState({ medit: null });
+      },
+      mwheel: (() => {
+        const m = MASS[s.medit] || MASS.taille, n = Math.round((m.max - m.min) / m.step);
+        const list = []; for (let i = 0; i <= n; i++) list.push(Math.round((m.min + i * m.step) * 100) / 100);
+        const curV = s.mval == null ? m.start || m.demo : s.mval;
+        const ci = Math.max(0, list.findIndex((x) => Math.abs(x - curV) < m.step / 2));
+        return {
+          aria: m.label + ' wählen',
+          // the block is new when a row opens: scroll once it is in the page, and ignore scroll events until then
+          ref: (el) => { if (el && el.__dcFor !== s.medit) { el.__dcFor = s.medit; el.__ready = false; const go = () => { el.scrollTop = ci * IH; }; go(); requestAnimationFrame(() => { go(); el.__ready = true; }); } },
+          onScroll: (e) => { if (!e.currentTarget.__ready) return; const i = Math.min(list.length - 1, Math.max(0, Math.round(e.currentTarget.scrollTop / IH))); if (list[i] !== s.mval) this.setState({ mval: list[i] }); },
+          items: list.map((v, k) => {
+            const dd = Math.abs(k - ci);
+            return { label: fmt(v.toFixed(m.dec)) + (dd === 0 ? m.unit : ''), style: 'height: ' + IH + 'px; flex-shrink: 0; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; font-family: ' + p.num + '; font-weight: ' + (dd === 0 ? 600 : 500) + '; font-size: ' + (dd === 0 ? 26 : dd === 1 ? 19 : 16) + 'px; color: ' + (dd === 0 ? p.text : p.muted) + '; opacity: ' + (dd === 0 ? 1 : dd === 1 ? 0.7 : 0.4) };
+          })
+        };
+      })(),
       body: [
-        { label: 'Größe', value: P ? fmt(P.groesse.toFixed(2)) + ' m' : '1,82 m' },
         { label: 'Geburtsdatum', value: F ? F.geburtText() : 'März 1992' }
       ],
       groupHead: 'padding: 22px 20px 8px; border-bottom: 1px solid ' + p.line,
@@ -303,6 +351,29 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
       ` : null}
     </div>
 
+    ${(v.mrows || []).map((m) => html`
+      <div style=${v.mBlock}>
+        <button onClick=${m.pick} aria-expanded=${m.open} style=${v.mRow}>
+          <span style=${v.rowLabel}>${m.label}</span>
+          <span style=${v.mRight}><span style=${v.rowValText}>${m.meta}</span><span style=${v.rowVal}>${m.value}</span></span>
+        </button>
+        ${m.open ? html`
+          <div style=${v.mEdit}>
+            <div style=${v.wheelBox}>
+              <div style=${v.wheelBand}></div>
+              <div ref=${v.mwheel.ref} onScroll=${v.mwheel.onScroll} tabindex="0" aria-label=${v.mwheel.aria} style=${v.wheelScroll}>
+                <div style="height: 60px; flex-shrink: 0"></div>
+                ${(v.mwheel.items || []).map((it) => html`
+                  <div style=${it.style}>${it.label}</div>
+                `)}
+                <div style="height: 60px; flex-shrink: 0"></div>
+              </div>
+            </div>
+            <button onClick=${v.mSave} style=${v.mOk}>OK</button>
+          </div>
+        ` : null}
+      </div>
+    `)}
     ${(v.body || []).map((b) => html`
       <div style=${v.row}>
         <span style=${v.rowLabel}>${b.label}</span>
