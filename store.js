@@ -16,7 +16,7 @@ const kgText = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
 const frisch = () => ({
   v: V, seit: heuteKey(),
   // name und figur: vorbereitet für zwei Personen mit je eigenem iPhone (Figur 'm' oder 'w' für die Animationen)
-  profil: { name: 'Friedrich', figur: 'm', groesse: 1.82, geburt: '1992-03', ziel: 'Muskelaufbau', tage: ['Di', 'Mi', 'Fr', 'So'], dauer: 60, verschieben: true, ausgeschlossen: [] },
+  profil: { name: 'Friedrich', figur: 'm', groesse: 1.72, geburt: '1992-03', ziel: 'Muskelaufbau', tage: ['Di', 'Mi', 'Fr', 'So'], dauer: 60, verschieben: true, ausgeschlossen: [] },
   gewicht: [], masse: [], einheiten: [], laufend: null, checkins: []
 });
 
@@ -25,7 +25,13 @@ let geprueft = '';
 function laden() {
   try {
     const x = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (x && x.v === V) { const f = frisch(); return Object.assign(f, x, { profil: Object.assign(f.profil, x.profil) }); }
+    if (x && x.v === V) {
+      const f = frisch(), d = Object.assign(f, x, { profil: Object.assign(f.profil, x.profil) });
+      // 11.12.: der alte Standard 1,82 m war falsch, Friedrich ist 1,72 m (einmalig korrigieren)
+      d.migriert = d.migriert || [];
+      if (!d.migriert.includes('groesse172')) { if (d.profil.groesse === 1.82) d.profil.groesse = 1.72; d.migriert.push('groesse172'); }
+      return d;
+    }
   } catch (e) { /* kaputte Daten: neu anfangen */ }
   return frisch();
 }

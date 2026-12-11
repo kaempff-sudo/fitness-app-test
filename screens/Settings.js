@@ -156,7 +156,7 @@ const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
 // Maße für die Form auf der Übersicht: Größe im Profil, Taille, Hals und Körperfett mit Datum (Maßband, Waage)
 const MASS = {
-  groesse: { label: 'Größe', unit: ' m', min: 1.4, max: 2.1, step: 0.01, dec: 2, demo: 1.82 },
+  groesse: { label: 'Größe', unit: ' m', min: 1.4, max: 2.1, step: 0.01, dec: 2, demo: 1.72 },
   taille: { label: 'Taille', unit: ' cm', min: 55, max: 140, step: 0.5, dec: 1, demo: 85, start: 85, info: 'auf Nabelhöhe' },
   hals: { label: 'Hals', unit: ' cm', min: 28, max: 52, step: 0.5, dec: 1, demo: 38, start: 38, info: 'für Körperfett ohne Waage' },
   fett: { label: 'Körperfett', unit: ' %', min: 4, max: 45, step: 0.5, dec: 1, demo: 17, start: 18, info: 'von der Waage' }
