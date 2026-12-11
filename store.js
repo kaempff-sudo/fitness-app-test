@@ -309,8 +309,8 @@ function aktivitaet() {
 }
 
 // ---------- Kennzahlen (Form) ----------
-// Vier Teilwerte zu je 25 Punkten: Taille (Taille/Größe), Kraft (Trend der geloggten Übungen), Körperfett, Muskeln (FFMI).
-// Nur selbst messbare Werte: Maßband, Waage, Trainingslog. Werte älter als 90 Tage zählen nicht mehr.
+// Drei Teilwerte: Kraft 45, Trainingstreue 35, Taille 20 (siehe kennzahlen()).
+// Nur verlässlich messbare Werte: Maßband und Trainingslog. Maße älter als 90 Tage zählen nicht mehr.
 const GUELTIG = 90;
 const stufe = (x, pts) => { // stückweise linear: pts = [[x, punkte], …] aufsteigend nach x
   if (x <= pts[0][0]) return pts[0][1];
@@ -323,51 +323,53 @@ function letzter(feld) {
   for (let i = L.length - 1; i >= 0; i--) if (L[i][feld] != null && L[i].d >= lim) return { d: L[i].d, v: L[i][feld] };
   return null;
 }
-// Körperfett nach US-Navy-Formel aus Taille, Hals und Größe (nur Männer; Frauen bräuchten die Hüfte)
-function fettGeschaetzt() {
-  const t = letzter('taille'), h = letzter('hals'), g = D.profil.groesse * 100;
-  if (!t || !h || D.profil.figur === 'w' || t.v <= h.v) return null;
-  const v = 495 / (1.0324 - 0.19077 * Math.log10(t.v - h.v) + 0.15456 * Math.log10(g)) - 450;
-  return { d: t.d < h.d ? t.d : h.d, v: Math.round(v * 10) / 10, geschaetzt: true };
-}
 const e1rm = (s) => s.kg * (1 + s.wdh / 30);
-// Kraft: Veränderung der geschätzten Maximalkraft je Übung in den letzten 6 Wochen, umgerechnet auf 4 Wochen
+// Kraft: Trend der geschätzten Maximalkraft (Epley, nur Sätze mit 1 bis 12 Wdh.) je Übung, geglättet über 4 Wochen.
+// Je Übung Ausgleichsgerade durch alle Einheiten der letzten 28 Tage, Steigung auf 4 Wochen in % vom Mittel.
+// Die ersten 14 Tage einer Übung zählen nicht (Startgewichte werden erst gefunden).
+// Nur Übungen mit mind. 3 Einheiten über mind. 14 Tage; insgesamt mind. 2 Übungen, sonst kein Wert.
 function kraftTrend() {
-  const lim = key(plus(day(heuteKey()), -42)), je = {};
-  D.einheiten.forEach((e) => { if (e.d < lim) return; (e.ex || []).forEach((x) => { const b = Math.max(0, ...(x.saetze || []).filter((s) => s.kg > 0).map(e1rm)); if (b) (je[x.id] = je[x.id] || []).push({ d: e.d, b }); }); });
+  const lim = key(plus(day(heuteKey()), -28)), erst = {}, je = {};
+  D.einheiten.forEach((e) => (e.ex || []).forEach((x) => { if (!erst[x.id] || e.d < erst[x.id]) erst[x.id] = e.d; }));
+  D.einheiten.forEach((e) => {
+    if (e.d < lim) return;
+    (e.ex || []).forEach((x) => {
+      if ((day(e.d) - day(erst[x.id])) / 864e5 < 14) return;
+      const b = Math.max(0, ...(x.saetze || []).filter((s) => s.kg > 0 && s.wdh >= 1 && s.wdh <= 12).map(e1rm));
+      if (b) (je[x.id] = je[x.id] || []).push({ t: day(e.d) / 864e5, b });
+    });
+  });
   const r = [];
   Object.values(je).forEach((L) => {
-    if (L.length < 2) return;
-    const a = L[0], z = L[L.length - 1], tage = (day(z.d) - day(a.d)) / 864e5;
-    if (tage < 7) return;
-    r.push((z.b / a.b - 1) * 28 / tage);
+    if (L.length < 3 || L[L.length - 1].t - L[0].t < 14) return;
+    const mt = L.reduce((a, p) => a + p.t, 0) / L.length, mb = L.reduce((a, p) => a + p.b, 0) / L.length;
+    const k = L.reduce((a, p) => a + (p.t - mt) * (p.b - mb), 0) / L.reduce((a, p) => a + (p.t - mt) ** 2, 0);
+    r.push(k * 28 / mb);
   });
-  return r.length ? { v: r.reduce((x, y) => x + y, 0) / r.length * 100, n: r.length } : null;
+  return r.length >= 2 ? { v: r.reduce((x, y) => x + y, 0) / r.length * 100, n: r.length } : null;
+}
+// Trainingstreue: erledigte gegenüber geplanten Einheiten in 4 Wochen (konstanz), erst ab 4 geplanten
+function treue() {
+  const k = konstanz();
+  return k.soll >= 4 ? { n: k.n, soll: k.soll, q: Math.min(1, k.n / k.soll) } : null;
 }
 function kennzahlen() {
-  // drei Teilwerte: Kraft 40, Taille 35, Körperfett + FFMI 25 (zusammen 100); Bewertung je Teil 0 bis 1
-  const w = D.profil.figur === 'w', g = D.profil.groesse;
-  const t = letzter('taille'), kg = letzter('kg'), fe = letzter('fett'), fs = fettGeschaetzt();
-  const fett = fe && (!fs || fe.d >= fs.d) ? fe : fs;
-  const kr = kraftTrend();
+  // drei Teilwerte: Kraft 45, Trainingstreue 35, Taille 20. Ohne smarte Waage kein Körperfett und kein FFMI (Schätzung zu ungenau).
+  // Gesamtwert nur, wenn alle drei da sind: lieber kein Wert als ein hochgerechneter.
+  const g = D.profil.groesse, t = letzter('taille'), kr = kraftTrend(), tr = treue();
   const whtr = t ? t.v / (g * 100) : null;
-  const ffmi = fett && kg ? kg.v * (1 - fett.v / 100) / (g * g) + 6.1 * (1.8 - g) : null;
-  const rKraft = kr ? stufe(kr.v, [[-5, 0], [0, 0.4], [5, 0.8], [10, 1]]) : null;
-  const rTaille = t ? stufe(whtr, [[0.45, 1], [0.5, 0.8], [0.55, 0.4], [0.6, 0]]) : null;
-  const rFett = fett ? stufe(fett.v, w ? [[14, 0.6], [18, 1], [23, 1], [28, 0.8], [33, 0.4], [38, 0]] : [[6, 0.6], [10, 1], [15, 1], [20, 0.8], [25, 0.4], [30, 0]]) : null;
-  const rFfmi = ffmi ? stufe(ffmi, w ? [[13, 0], [18, 1]] : [[16, 0], [22, 1]]) : null;
-  const rKoerper = rFett == null ? null : rFfmi == null ? rFett : (rFett + rFfmi) / 2;
   const komma = (x, n) => x.toFixed(n).replace('.', ',');
   const teile = [
-    { k: 'kraft', name: 'Kraft', max: 40, r: rKraft, wert: kr ? (kr.v >= 0 ? '+' : '−') + Math.abs(Math.round(kr.v)) + ' %' : null, info: 'Maximalkraft in 4 Wochen' },
-    { k: 'taille', name: 'Taille', max: 35, r: rTaille, wert: t ? komma(whtr, 2) : null, info: 'Taille ÷ Größe, Ziel unter 0,50' },
-    { k: 'koerper', name: 'Fett + Muskeln', max: 25, r: rKoerper,
-      wert: fett ? (fett.geschaetzt ? '≈ ' : '') + Math.round(fett.v) + ' %' + (ffmi ? ' · ' + komma(ffmi, 1) : '') : null,
-      info: 'Körperfett (Ziel ' + (w ? '18 bis 23' : '10 bis 15') + ' %) und FFMI, fettfreie Masse je Größe (Ziel ' + (w ? '18' : '22') + ')' }
+    { k: 'kraft', name: 'Kraft', max: 45, r: kr ? stufe(kr.v, [[-5, 0], [0, 0.4], [5, 0.8], [10, 1]]) : null,
+      wert: kr ? (kr.v >= 0 ? '+' : '−') + Math.abs(Math.round(kr.v)) + ' %' : null, info: 'Trend der Maximalkraft, über 4 Wochen geglättet' },
+    { k: 'treue', name: 'Trainingstreue', max: 35, r: tr ? tr.q : null,
+      wert: tr ? tr.n + '/' + tr.soll : null, info: 'Erledigte von geplanten Einheiten in 4 Wochen' },
+    { k: 'taille', name: 'Taille', max: 20, r: t ? stufe(whtr, [[0.45, 1], [0.5, 0.8], [0.55, 0.4], [0.6, 0]]) : null,
+      wert: t ? komma(whtr, 2) : null, info: 'Taille ÷ Größe, Ziel unter 0,50' }
   ].map((x) => Object.assign(x, { punkte: x.r == null ? null : Math.round(x.r * x.max) }));
-  const da = teile.filter((x) => x.punkte != null), maxDa = da.reduce((a, x) => a + x.max, 0);
-  const gesamt = da.length ? Math.round(da.reduce((a, x) => a + x.punkte, 0) / maxDa * 100) : null;
-  return { gesamt, n: da.length, von: teile.length, teile, fettGeschaetzt: !!(fett && fett.geschaetzt), fett: fett ? fett.v : null, ffmi };
+  const da = teile.filter((x) => x.punkte != null), fehlt = teile.filter((x) => x.punkte == null).map((x) => x.name);
+  const gesamt = fehlt.length ? null : da.reduce((a, x) => a + x.punkte, 0);
+  return { gesamt, n: da.length, von: teile.length, fehlt, teile };
 }
 function masseSetzen(feld, v) {
   const k = heuteKey();
@@ -382,7 +384,7 @@ function masseSetzen(feld, v) {
 const api = {
   daten: () => D,
   koerper, konstanz, coach, aktivitaet, rekordeIn, kennzahlen, masseSetzen,
-  mass: (feld) => letzter(feld), fettGeschaetzt,
+  mass: (feld) => letzter(feld),
   heute, kalender, verlauf, naechstes, planSetzen, coachPlan, testplan,
   uebungen: UEBUNGEN, aufwaermen: AUFWAERMEN,
   kgText,

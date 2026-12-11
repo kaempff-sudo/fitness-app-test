@@ -154,12 +154,10 @@ const WHIST = [77.8, 77.9, 77.7, 78.0, 78.1, 78.0, 78.3, 78.4];
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 // In the phone app profile, weight and plan settings live in the app's store (window.__fit); the canvas shows this demo.
 const FIT = () => (typeof window !== 'undefined' && window.__fit) || null;
-// Maße für die Form auf der Übersicht: Größe im Profil, Taille, Hals und Körperfett mit Datum (Maßband, Waage)
+// Maße für die Form auf der Übersicht: Größe im Profil und Taille mit Datum (Maßband). Kein Körperfett ohne smarte Waage.
 const MASS = {
   groesse: { label: 'Größe', unit: ' m', min: 1.4, max: 2.1, step: 0.01, dec: 2, demo: 1.72 },
-  taille: { label: 'Taille', unit: ' cm', min: 55, max: 140, step: 0.5, dec: 1, demo: 85, start: 85, info: 'auf Nabelhöhe' },
-  hals: { label: 'Hals', unit: ' cm', min: 28, max: 52, step: 0.5, dec: 1, demo: 38, start: 38, info: 'für Körperfett ohne Waage' },
-  fett: { label: 'Körperfett', unit: ' %', min: 4, max: 45, step: 0.5, dec: 1, demo: 17, start: 18, info: 'von der Waage' }
+  taille: { label: 'Taille', unit: ' cm', min: 55, max: 140, step: 0.5, dec: 1, demo: 85, start: 85, info: 'auf Nabelhöhe' }
 };
 class Component extends DCLogic {
   constructor(props) {
@@ -261,12 +259,11 @@ class Component extends DCLogic {
         else if (F) { const x = F.mass(k); if (x) { v = x.v; d = x.d; } }
         else { v = m.demo; d = '2026-11-28'; }
         let meta = '';
-        if (k === 'fett' && F && v == null) { const g = F.fettGeschaetzt(); if (g) { v = g.v; meta = 'geschätzt'; } }
         if (d && !meta) { const days = Math.round((Date.now() - new Date(d + 'T12:00')) / 864e5); meta = days < 1 ? 'heute' : days < 14 ? 'vor ' + days + (days === 1 ? ' Tag' : ' Tagen') : 'vor ' + Math.round(days / 7) + ' Wochen'; }
         if (v == null) meta = m.info || '';
         return {
           label: m.label, open, meta,
-          value: v == null ? 'Eintragen' : fmt(Number(v).toFixed(k === 'fett' ? 1 : m.dec).replace(/[.,]0$/, '')) + m.unit,
+          value: v == null ? 'Eintragen' : fmt(Number(v).toFixed(m.dec).replace(/[.,]0$/, '')) + m.unit,
           pick: () => this.setState(open ? { medit: null } : { medit: k, mval: v == null ? m.start : v })
         };
       }),

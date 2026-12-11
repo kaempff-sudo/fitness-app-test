@@ -203,11 +203,11 @@ const HIST = [
   { kw: 'KW 48', start: 30, max: 30, marks: { 0: 'd', 2: 'd', 3: 'd', 5: 'd' } },
   { kw: 'KW 49', start: 7, max: 31, marks: { 1: 'd', 2: 't' } }
 ];
-// Form: drei Teilwerte, Kraft 40, Taille 35, Körperfett + FFMI 25 (Demo für den Canvas; in der App aus Maßen, Gewicht und Trainingslog)
-const FORM_DEMO = { gesamt: 89, n: 3, von: 3, teile: [
-  { name: 'Kraft', max: 40, wert: '+9 %', punkte: 38, info: 'Maximalkraft in 4 Wochen' },
-  { name: 'Taille', max: 35, wert: '0,47', punkte: 32, info: 'Taille ÷ Größe, Ziel unter 0,50' },
-  { name: 'Fett + Muskeln', max: 25, wert: '17 % · 19,7', punkte: 19, info: 'Körperfett (Ziel 10 bis 15 %) und FFMI, fettfreie Masse je Größe (Ziel 22)' }
+// Form: drei Teilwerte, Kraft 45, Trainingstreue 35, Taille 20 (Demo für den Canvas; in der App aus Trainingslog, Plan und Taille)
+const FORM_DEMO = { gesamt: 87, n: 3, von: 3, fehlt: [], teile: [
+  { name: 'Kraft', max: 45, wert: '+6 %', punkte: 38, info: 'Trend der Maximalkraft, über 4 Wochen geglättet' },
+  { name: 'Trainingstreue', max: 35, wert: '11/12', punkte: 32, info: 'Erledigte von geplanten Einheiten in 4 Wochen' },
+  { name: 'Taille', max: 20, wert: '0,49', punkte: 17, info: 'Taille ÷ Größe, Ziel unter 0,50' }
 ] };
 const CLOUD = 'M7 19h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 10.1 4.5 4.5 0 0 0 7 19z';
 // a training that was started and not finished yet: shown as a bar above the tabs.
@@ -251,7 +251,7 @@ class Component extends DCLogic {
     const pending = this.props.sync === 'Offen';
     const ciDone = this.props.checkin === 'Erledigt';
     const run = trainingRun(this.props, this.demoPause);
-    const F = FIT(), H = F ? F.heute() : null, K = F ? F.koerper() : null, KO = F ? F.konstanz() : null;
+    const F = FIT(), H = F ? F.heute() : null, K = F ? F.koerper() : null;
     const FM = F ? F.kennzahlen() : FORM_DEMO;
     const heuteX = H ? ({ ruhetag: 'Ruhetag', verschoben: 'Verschoben' }[H.st] || 'Training') : COACH[this.props.heute] ? this.props.heute : 'Training';
     const startX = H ? { meta: 'Heute · ca. ' + F.profil().dauer + ' min', title: H.titel } : START;
@@ -293,8 +293,8 @@ class Component extends DCLogic {
       greeting,
       coachMsg: F ? F.coach() : COACH[heute],
       formNum: FM.gesamt == null ? '–' : String(FM.gesamt),
-      formSub: FM.n === FM.von ? '' : FM.n ? 'aus ' + FM.n + ' von ' + FM.von + ' Werten' : 'Noch keine Werte',
-      formAria: FM.gesamt == null ? 'Form: noch keine Werte' : 'Form ' + FM.gesamt + ' von 100 Punkten, aus ' + FM.n + ' von ' + FM.von + ' Werten',
+      formSub: FM.gesamt != null ? '' : FM.n ? 'Noch offen: ' + FM.fehlt.join(', ') : 'Noch keine Werte',
+      formAria: FM.gesamt == null ? 'Form: Gesamtwert erst, wenn alle drei Teilwerte da sind' : 'Form ' + FM.gesamt + ' von 100 Punkten',
       formRows: FM.teile.map((x) => ({
         name: x.name, wert: x.wert || '–', pts: x.punkte == null ? '–' : String(x.punkte), max: String(x.max),
         aria: x.name + ': ' + (x.wert || 'kein Wert') + (x.punkte == null ? '' : ', ' + x.punkte + ' von ' + x.max + ' Punkten') + '. ' + x.info,
@@ -310,11 +310,6 @@ class Component extends DCLogic {
       formTrack: 'display: block; height: 4px; background: ' + p.s2,
       formPts: 'font-family: ' + p.num + '; font-size: 13px; text-align: right; white-space: nowrap',
       formMax: 'color: ' + p.muted,
-      konRow: 'display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 20px; border-bottom: 1px solid ' + p.line,
-      konVal: 'font-family: ' + p.num + '; font-size: 20px',
-      konUnit: 'font-family: inherit; font-size: 13px; color: ' + p.muted,
-      koNum: KO ? String(KO.n) : '11',
-      koDen: KO ? String(KO.soll) : '12',
       onScroll: (e) => {
         const y = e.currentTarget.scrollTop, last = this.lastY || 0;
         this.lastY = y;
@@ -524,11 +519,6 @@ Component.prototype.__tpl = function (v) { return html`<div style=${v.t.root}>
           </div>
         `)}
       </div>
-    </div>
-
-    <div style=${v.konRow}>
-      <span style=${v.t.label}>Konstanz</span>
-      <span style=${v.konVal}>${v.koNum}<span style=${v.konUnit}>/${v.koDen} Einheiten in 4 Wochen</span></span>
     </div>
 
     ${v.ciOpen ? html`
